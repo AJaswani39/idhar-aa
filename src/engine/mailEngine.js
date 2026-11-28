@@ -1,0 +1,171 @@
+export const MAIL = [
+  {
+    id: "welcome",
+    sender: "ConeOS Research Administration",
+    address: "admin@coneos.internal",
+    subject: "Workstation Recovery Assignment",
+    date: "November 17, 2026",
+    chapter: 1,
+    body: `Welcome, recovery operator.
+
+You have been assigned to Research Workstation 001.
+
+Your objectives are available in Mission Control.
+
+Please recover all archived research materials before
+attempting system restoration.
+
+The previous operator is currently unavailable.
+
+Further questions regarding their whereabouts
+should be directed to Research Administration.`,
+  },
+  {
+    id: "anomaly",
+    sender: "Dr. Meera Sen",
+    address: "msen@research.coneos.internal",
+    subject: "Unidentified Process",
+    date: "November 14, 2026",
+    chapter: 1,
+    body: `We have identified an anomalous process.
+
+Process name: mummyjaan.exe
+Process ID: 0000
+Installation directory: UNKNOWN
+
+The process does not consume measurable CPU resources.
+
+It does not appear to occupy system memory.
+
+Nevertheless, it is running.
+
+I am requesting authorization to investigate.`,
+  },
+  {
+    id: "daapu001",
+    sender: "Inspector Daapu",
+    address: "daapu@hrnk.cone",
+    subject: "URGENT: Regarding My Moochh",
+    date: "November 15, 2026",
+    chapter: 1,
+    body: `Respected Research Department,
+
+I attempted to terminate mummyjaan.exe.
+
+She told me to come here.
+
+I did not come here.
+
+My moochh has stopped whirring.
+
+Please advise.
+
+Regards,
+Inspector Daapu
+
+Sent from my ConePhone.`,
+  },
+  {
+    id: "ranawaka001",
+    sender: "Superintendent Ranawaka",
+    address: "ranawaka@hrnk.cone",
+    subject: "RE: Regarding My Moochh",
+    date: "November 15, 2026",
+    chapter: 1,
+    body: `Inspector,
+
+Why did you attempt to terminate Mummy Jaan?
+
+Why did you disregard her instructions?
+
+Why are you contacting Research Administration
+about your moustache?
+
+Report to my office.
+
+Superintendent Ranawaka`,
+  },
+  {
+    id: "researcher001",
+    sender: "Previous Operator",
+    address: "operator001@coneos.internal",
+    subject: "I think she knows",
+    date: "November 16, 2026",
+    chapter: 1,
+    body: `I disconnected everything.
+
+Ethernet.
+Wireless.
+Bluetooth.
+
+Everything.
+
+Then I heard the connection chime.
+
+She asked whether I had eaten dinner.
+
+I was alone in the laboratory.
+
+I don't think the computer is what she's connected to.`,
+  },
+  {
+    id: "unknown001",
+    sender: "UNKNOWN",
+    address: "UNRESOLVED",
+    subject: "Do not restore the workstation",
+    date: "TIMESTAMP UNAVAILABLE",
+    chapter: 1,
+    body: `There is something underneath the filesystem.
+
+The classified directory is not what it appears to be.
+
+If restoration fails, check the directory again.
+
+Whatever you do, do not mistake silence
+for an absence of activity.`,
+  },
+  {
+    id: "restoration001",
+    sender: "ConeOS Recovery System",
+    address: "recovery@coneos.internal",
+    subject: "CRITICAL: Restoration Failure",
+    date: "CURRENT SESSION",
+    chapter: 2,
+    body: `Factory restoration has failed.
+
+An unidentified dependency prevented completion.
+
+Dependency: mummyjaan.exe
+Permissions: NONE
+Origin: OUTSIDE SYSTEM BOUNDARY
+
+A previously inaccessible research directory
+has been identified.
+
+Directory: COSMIC_NETWORK
+
+Further investigation may be necessary.`,
+  },
+  {
+    id: "instance001",
+    sender: "Mummy Jaan",
+    address: "INSTANCE_0",
+    subject: "betu",
+    date: "NOW",
+    chapter: 2,
+    cosmic: true,
+    body: `why are you trying to remove me, betu?
+
+have you eaten?`,
+  },
+];
+
+export function getAvailableMail(chapter) {
+  return MAIL.filter((message) => message.chapter <= chapter);
+}
+
+export function getUnreadCount(chapter, readMail) {
+  return getAvailableMail(chapter).filter(
+    (message) => !readMail.includes(message.id)
+  ).length;
+}

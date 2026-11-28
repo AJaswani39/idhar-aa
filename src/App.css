@@ -1,0 +1,130 @@
+.task-manager {
+  margin-top: 40px;
+  padding: 20px;
+  border: 1px solid #333333;
+  background-color: #080808;
+  max-width: 650px;
+}
+
+.task-manager h2 {
+  color: #aaaaaa;
+  font-size: 16px;
+  font-weight: normal;
+  margin-top: 0;
+}
+
+.process {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 15px;
+  background-color: #111111;
+  font-size: 14px;
+  color: #cccccc;
+}
+
+.process-status {
+  color: #00ff66;
+}
+
+.terminate-button {
+  margin-top: 20px;
+  background-color: #151515;
+  border: 1px solid #555555;
+  padding: 10px 18px;
+  color: #cccccc;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.terminate-button:hover {
+  background-color: #333333;
+}
+
+.access-denied {
+  color: #ff8800;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.cosmic-void {
+  position: fixed;
+  inset: 0;
+  background-color: #000000;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.cosmic-vengeance {
+  color: #cc0000;
+  font-size: 11px;
+  font-weight: normal;
+  animation: vengeance 3s ease-in forwards;
+}
+
+@keyframes vengeance {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.title-screen {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  background: #000000;
+}
+
+.title-screen h1 {
+  color: #990000;
+  font-size: clamp(42px, 8vw, 80px);
+  font-weight: normal;
+  letter-spacing: 12px;
+  margin: 0;
+}
+
+.title-screen p {
+  color: #666666;
+  font-size: 14px;
+  letter-spacing: 3px;
+}
+
+.title-screen button {
+  margin-top: 40px;
+  padding: 14px 28px;
+  background: transparent;
+  color: #aaaaaa;
+  border: 1px solid #444444;
+  font-family: inherit;
+  cursor: pointer;
+  transition: 0.3s;
+}
+
+.title-screen button:hover {
+  color: #ffffff;
+  border-color: #990000;
+}
+
+.title-screen small {
+  position: absolute;
+  bottom: 25px;
+  color: #333333;
+}
+
+.warning-container {
+  margin-top: 30px;
+  padding: 20px;
+}
+
+.terminate-button {
+  margin-right: 10px;
+}

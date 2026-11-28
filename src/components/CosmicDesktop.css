@@ -1,0 +1,304 @@
+.cosmic-desktop {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(
+    ellipse at center,
+    #121c20,
+    #050809
+  );
+  color: #cccccc;
+  font-family: "Courier New", monospace;
+}
+
+.desktop-workspace {
+  position: relative;
+  flex: 1;
+  min-height: 420px;
+  overflow: hidden;
+}
+
+.desktop-brand {
+  position: absolute;
+  right: 30px;
+  top: 25px;
+  color: #526367;
+  font-size: 28px;
+  letter-spacing: 5px;
+  text-align: right;
+}
+
+.desktop-brand small {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 2px;
+  margin-top: 8px;
+}
+
+.desktop-icons {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  padding: 25px;
+  width: 150px;
+}
+
+.desktop-icon {
+  background: transparent;
+  border: 1px solid transparent;
+  color: #cccccc;
+  padding: 12px;
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.desktop-icon span {
+  display: block;
+  font-size: 34px;
+  margin-bottom: 8px;
+}
+
+.desktop-icon:hover {
+  background: #ffffff0a;
+  border-color: #455357;
+}
+
+/* Application windows */
+
+.desktop-window {
+  position: absolute;
+  top: 55px;
+  left: 50%;
+  width: min(550px, calc(100% - 32px));
+  max-height: calc(100% - 70px);
+  display: flex;
+  flex-direction: column;
+  background: #101416;
+  border: 1px solid #455357;
+  box-shadow: 0 15px 50px #00000088;
+  z-index: 10;
+}
+
+.window-header {
+  display: flex;
+  align-items: center;
+  background: #20292d;
+  border-bottom: 1px solid #455357;
+}
+
+.window-drag-handle {
+  flex: 1;
+  padding: 12px;
+  font-size: 13px;
+  cursor: move;
+  user-select: none;
+  touch-action: none;
+}
+
+.window-close {
+  background: transparent;
+  border: none;
+  color: #aaaaaa;
+  font-size: 24px;
+  padding: 5px 15px;
+  cursor: pointer;
+}
+
+.window-close:hover {
+  background: #660000;
+  color: white;
+}
+
+.window-content {
+  padding: 20px;
+  overflow: auto;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.system-label {
+  color: #78888c;
+}
+
+/* File Explorer */
+
+.file-item {
+  display: block;
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 12px;
+  background: #161d20;
+  border: 1px solid #303a3e;
+  color: #cccccc;
+  font-family: inherit;
+  text-align: left;
+}
+
+button.file-item {
+  cursor: pointer;
+}
+
+button.file-item:hover {
+  background: #263237;
+}
+
+.restricted-file {
+  color: #776666;
+}
+
+.document-content {
+  padding: 15px;
+  margin: 15px 0;
+  background: #080a0b;
+  border-left: 2px solid #67777c;
+}
+
+.document-content h3 {
+  color: #aaaaaa;
+  font-size: 14px;
+}
+
+.document-warning {
+  color: #cc7777;
+}
+
+/* Task Manager */
+
+.desktop-process {
+  display: grid;
+  grid-template-columns: 1.6fr 0.6fr 1fr;
+  gap: 8px;
+  padding: 10px 6px;
+  border-bottom: 1px solid #252d30;
+  font-size: 12px;
+}
+
+.desktop-process.protected {
+  color: #ffcc55;
+  background: #262014;
+}
+
+.desktop-button {
+  margin: 15px 8px 0 0;
+  padding: 10px 14px;
+  background: #171e21;
+  border: 1px solid #455357;
+  color: #cccccc;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.desktop-button:hover {
+  background: #303b40;
+}
+
+.system-response {
+  color: #dd8844;
+}
+
+/* Cosmic communications */
+
+.desktop-cosmic-warning {
+  padding: 20px;
+  text-align: center;
+}
+
+.network-connected {
+  color: #66bb88;
+}
+
+/* Taskbar */
+
+.desktop-taskbar {
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px 20px;
+  background: #090c0d;
+  border-top: 1px solid #303a3e;
+  font-size: 11px;
+}
+
+.document-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.9;
+}
+
+.mission-control h3 {
+  color: #aabbcc;
+  font-size: 15px;
+  letter-spacing: 2px;
+}
+
+.mission-objective {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 15px 0;
+  border-bottom: 1px solid #293438;
+}
+
+.mission-objective span {
+  color: #66bb88;
+  font-size: 18px;
+}
+
+.mission-objective strong {
+  margin-left: auto;
+}
+
+.mission-progress {
+  height: 5px;
+  background: #263238;
+  margin: 10px 0;
+  overflow: hidden;
+}
+
+.mission-progress div {
+  height: 100%;
+  background: #66bb88;
+  transition: width 0.4s ease;
+}
+
+.desktop-button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.restoration-failure {
+  background: #100808;
+  border: 1px solid #442222;
+  color: #cc7777;
+  padding: 15px;
+  margin-top: 25px;
+}
+
+.desktop-icon-symbol {
+  position: relative;
+  display: inline-block;
+}
+
+.desktop-notification {
+  position: absolute;
+  top: -5px;
+  right: -8px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 10px;
+  background: #993333;
+  color: #ffffff;
+  font-size: 10px;
+  line-height: 18px;
+  text-align: center;
+  letter-spacing: 0;
+}
+
+.desktop-window-wide {
+  width: min(850px, calc(100% - 32px));
+}

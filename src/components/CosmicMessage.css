@@ -1,0 +1,89 @@
+.cosmic-font {
+  font-family: Georgia, "Times New Roman", serif;
+  text-align: center;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  animation: cosmic-appear 1s ease-in forwards;
+}
+
+/* Gentle Betu */
+
+.cosmic-font--betu {
+  color: #66cc88;
+  font-size: 12px;
+  font-weight: normal;
+  text-transform: lowercase;
+}
+
+/* Cosmic */
+
+.cosmic-font--cosmic {
+  color: #ffdd00;
+  font-size: 14px;
+  font-weight: normal;
+  text-transform: lowercase;
+}
+
+/* Exasperation */
+
+.cosmic-font--exasperation {
+  color: #ff8800;
+  font-size: 22px;
+  text-transform: lowercase;
+}
+
+/* BETU CAPS LOCK */
+
+.cosmic-font--betu-caps {
+  color: #aa44ff;
+  font-size: clamp(30px, 5vw, 48px);
+  font-weight: bold;
+  text-transform: uppercase;
+}
+
+/* COSMIC CAPS LOCK */
+
+.cosmic-font--cosmic-caps {
+  color: #ff0000;
+  font-size: clamp(48px, 12vw, 144px);
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+/* Cosmic Sadness */
+
+.cosmic-font--sadness {
+  color: #668899;
+  font-size: 10px;
+  font-weight: normal;
+  text-transform: lowercase;
+}
+
+/* Cosmic Vengeance */
+
+.cosmic-font--vengeance {
+  color: #cc0000;
+  font-size: 10px;
+  font-weight: normal;
+  text-transform: lowercase;
+  animation: cosmic-appear 3s ease-in forwards;
+}
+
+/* SILVER CAPS LOCK */
+
+.cosmic-font--silver-caps {
+  color: #c0c0c0;
+  font-size: clamp(24px, 5vw, 40px);
+  font-weight: bold;
+  text-transform: uppercase;
+}
+
+@keyframes cosmic-appear {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}

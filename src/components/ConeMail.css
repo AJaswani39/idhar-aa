@@ -1,0 +1,171 @@
+.cone-mail {
+  color: #bfc9cc;
+  font-family: "Courier New", monospace;
+}
+
+.mail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #364247;
+}
+
+.mail-header h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: normal;
+  letter-spacing: 2px;
+}
+
+.mail-header small {
+  color: #687c84;
+  font-size: 10px;
+}
+
+.mail-unread-count {
+  color: #66bb88;
+  font-size: 11px;
+}
+
+.mail-layout {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  min-height: 340px;
+}
+
+/* Inbox */
+
+.mail-inbox {
+  border-right: 1px solid #364247;
+  padding-right: 10px;
+  max-height: 450px;
+  overflow-y: auto;
+}
+
+.mail-inbox-title {
+  color: #78888c;
+  font-size: 11px;
+  letter-spacing: 3px;
+  padding: 15px 8px;
+}
+
+.mail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 12px;
+  margin-bottom: 4px;
+  background: #111719;
+  border: 1px solid transparent;
+  color: #9ba8ad;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.mail-item:hover {
+  background: #20292d;
+}
+
+.mail-unread {
+  color: #e0e7e9;
+  background: #192326;
+}
+
+.mail-selected {
+  background: #253338;
+  border-color: #536970;
+}
+
+.mail-sender {
+  font-size: 11px;
+  font-weight: bold;
+}
+
+.mail-subject {
+  font-size: 12px;
+}
+
+.mail-item small {
+  color: #677980;
+  font-size: 9px;
+}
+
+.mail-anomaly {
+  border-left: 2px solid #775555;
+}
+
+/* Message reader */
+
+.mail-reader {
+  padding: 20px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mail-reader h3 {
+  font-size: 16px;
+  margin-top: 0;
+  color: #d2dbde;
+}
+
+.mail-metadata {
+  color: #78888c;
+  font-size: 10px;
+}
+
+.mail-metadata p {
+  margin: 5px 0;
+}
+
+.mail-reader hr {
+  border: none;
+  border-top: 1px solid #364247;
+  margin: 20px 0;
+}
+
+.mail-body {
+  white-space: pre-wrap;
+  font-size: 12px;
+  line-height: 1.9;
+}
+
+.mail-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 300px;
+  color: #526367;
+  font-size: 12px;
+}
+
+.mail-origin-error {
+  color: #995555;
+  font-size: 10px;
+  margin-top: 35px;
+}
+
+.mail-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  border-top: 1px solid #364247;
+  padding-top: 12px;
+  font-size: 10px;
+  color: #668877;
+}
+
+@media (max-width: 600px) {
+  .mail-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .mail-inbox {
+    border-right: none;
+    border-bottom: 1px solid #364247;
+    max-height: 220px;
+  }
+}
