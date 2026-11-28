@@ -1,9 +1,14 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useReducer, useRef } from "react";
 import { playConnectionChime } from "./engine/soundEngine";
+import {
+  COSMIC_EVENTS,
+  createCosmicSession,
+  reduceCosmicSession,
+} from "./engine/cosmicEventEngine";
 import "./App.css";
 import CosmicMessage from "./components/CosmicMessage";
 import CosmicDesktop from "./components/CosmicDesktop";
-import {  getCosmicState, updateDispleasure, COSMIC_ACTIONS, COSMIC_WARNINGS, COSMIC_STATES} from "./engine/cosmicEngine";
+import {  getCosmicState, COSMIC_ACTIONS, COSMIC_WARNINGS, COSMIC_STATES} from "./engine/cosmicEngine";
 const bootMessages = [
   "[ OK ] Initializing ConeOS...",
   "[ OK ] Loading system resources...",
@@ -17,14 +22,43 @@ const bootMessages = [
 
 function App() {
   const [visibleCount, setVisibleCount] = useState(1);
-  const [displeasure, setDispleasure] = useState(0);
+  const [session, dispatch] = useReducer(reduceCosmicSession, undefined, createCosmicSession);
+  const { displeasure, interventionDeadline, triggeredEvents } = session;
   const [started, setStarted] = useState(false);
   const [desktopReady, setDesktopReady] = useState(false);
+  const [showVengeance, setShowVengeance] = useState(false);
   const bootComplete = visibleCount === bootMessages.length;
   const cosmicState = getCosmicState(displeasure);
   const cosmicSilence = cosmicState === COSMIC_STATES.COSMIC_SILENCE;
   const warning = COSMIC_WARNINGS[cosmicState];
   const audioContextRef = useRef(null);
+  const interventionChimePlayed = useRef(false);
+  const interventionOccurred = triggeredEvents.includes(COSMIC_EVENTS.FIRST_INTERVENTION);
+
+  useEffect(() => {
+    if (cosmicSilence || interventionDeadline === null) return;
+
+    const timer = setTimeout(() => {
+      dispatch({ type: "intervention-due", deadline: interventionDeadline });
+    }, Math.ceil(Math.max(0, interventionDeadline - performance.now())));
+
+    return () => clearTimeout(timer);
+  }, [cosmicSilence, interventionDeadline]);
+
+  useEffect(() => {
+    if (cosmicSilence) {
+      const audioContext = audioContextRef.current;
+      if (audioContext?.state === "running") {
+        audioContext.suspend().catch(console.warn);
+      }
+      return;
+    }
+
+    if (interventionOccurred && !interventionChimePlayed.current) {
+      interventionChimePlayed.current = true;
+      playConnectionChime(audioContextRef.current);
+    }
+  }, [cosmicSilence, interventionOccurred]);
 
   useEffect(() => {
   if (!started) return;
@@ -61,9 +95,7 @@ function App() {
   }, [cosmicSilence]);
 
   function performAction(action) {
-  setDispleasure((previous) =>
-    updateDispleasure(previous, action)
-  );
+  dispatch({ type: "displeasure", change: action });
 }
 
 function terminateInstance() {
@@ -94,7 +126,7 @@ function apologize() {
         <button onClick={startGame}>
           Initialize ConeOS 
         </button>
-        <small> Development Build 0.0.3 </small>
+        <small> Development Build 0.1.0 </small>
       </main>
     )
   }
@@ -113,6 +145,8 @@ function apologize() {
   if (desktopReady) {
   return (
     <CosmicDesktop
+      session={session}
+      dispatch={dispatch}
       performAction={performAction}
       warning={warning}
       cosmicState={cosmicState}

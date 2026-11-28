@@ -6,12 +6,12 @@ import {
 import CosmicMessage from "./CosmicMessage";
 import "./ConeMail.css";
 
-function ConeMail({ chapter, readMail, onRead }) {
+function ConeMail({ chapter, triggeredEvents, readMail, onRead }) {
   const [selectedId, setSelectedId] = useState(null);
 
-  const messages = getAvailableMail(chapter);
+  const messages = getAvailableMail(chapter, triggeredEvents);
 
-  const unreadCount = getUnreadCount(chapter, readMail);
+  const unreadCount = getUnreadCount(chapter, readMail, triggeredEvents);
 
   const selectedMessage = messages.find(
     (message) => message.id === selectedId

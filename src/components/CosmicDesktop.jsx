@@ -6,11 +6,15 @@ import ConeMail from "./ConeMail";
 import { getUnreadCount } from "../engine/mailEngine";
 import {
   DOCUMENTS,
-  createStoryState,
-  recoverDocument,
   canRestoreWorkstation,
   getMissionProgress,
 } from "../engine/storyEngine";
+import ClassifiedArchives from "./ClassifiedArchives";
+
+import {
+  CLASSIFIED_DOCUMENTS,
+  SEALED_DOCUMENT,
+} from "../engine/archiveEngine";
 
 const applications = [
   {
@@ -41,6 +45,8 @@ const applications = [
 ];
 
 function CosmicDesktop({
+  session,
+  dispatch,
   performAction,
   warning,
   cosmicState,
@@ -49,10 +55,15 @@ function CosmicDesktop({
   const [activeApp, setActiveApp] = useState(null);
   const [taskResponse, setTaskResponse] = useState("");
   const [networkResponse, setNetworkResponse] = useState("");
-  const [story, setStory] = useState(createStoryState);
+  const { story, classifiedOpened, sealedOpened, sealedCorrupted, triggeredEvents, selectedArchiveId } = session;
   const [selectedDocument, setSelectedDocument] = useState(null);
   const [readMail, setReadMail] = useState([]);
   const progress = getMissionProgress(story);
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const selectedArchive = selectedArchiveId === SEALED_DOCUMENT.id
+    ? SEALED_DOCUMENT
+    : CLASSIFIED_DOCUMENTS.find((document) => document.id === selectedArchiveId);
+  const unreadCount = getUnreadCount(story.chapter, readMail, triggeredEvents);
 
   const [position, setPosition] = useState({
     x: 0,
@@ -142,16 +153,11 @@ function CosmicDesktop({
   function readDocument(document) {
   setSelectedDocument(document);
 
-  setStory((previous) =>
-    recoverDocument(previous, document.id)
-  );
+  dispatch({ type: "recover-document", id: document.id });
 }
 
 function investigateNetwork() {
-  setStory((previous) => ({
-    ...previous,
-    networkInvestigated: true,
-  }));
+  dispatch({ type: "investigate-network" });
 
   setNetworkResponse(
     "[ WARNING ] Connection origin could not be resolved."
@@ -159,18 +165,24 @@ function investigateNetwork() {
 }
 
 function restoreWorkstation() {
-  setStory((previous) => {
-    if (!canRestoreWorkstation(previous)) {
-      return previous;
-    }
-
-    return {
-      ...previous,
-      restorationAttempted: true,
-      chapter: 2,
-    };
-  });
+  dispatch({ type: "restore-workstation" });
 }
+
+function openArchives() {
+  if (story.chapter < 2) return;
+
+  setArchiveOpen(true);
+  setSelectedDocument(null);
+}
+
+function readArchive(document) {
+  dispatch({ type: "open-archive", id: document.id, now: performance.now() });
+}
+
+function closeArchive() {
+  dispatch({ type: "close-archive" });
+}
+
   function markMailAsRead(messageId) {
   setReadMail((previous) => {
     if (previous.includes(messageId)) {
@@ -183,6 +195,22 @@ function restoreWorkstation() {
   function renderApplication() {
     switch (activeApp) {
       case "files":
+        if (archiveOpen && story.chapter >= 2) {
+  return (
+    <ClassifiedArchives
+      classifiedOpened={classifiedOpened}
+      sealedOpened={sealedOpened}
+      sealedCorrupted={sealedCorrupted}
+      selectedArchive={selectedArchive}
+      onRead={readArchive}
+      onCloseDocument={closeArchive}
+      onBack={() => {
+        setArchiveOpen(false);
+        closeArchive();
+      }}
+    />
+  );
+}
     return (
         <div className="file-explorer">
         <p className="system-label">
@@ -219,9 +247,21 @@ function restoreWorkstation() {
             </div>
         )}
 
-        <div className="file-item restricted-file">
-            🔒 COSMIC_NETWORK
-        </div>
+        <button
+  className={`file-item ${
+    story.chapter < 2 ? "restricted-file" : ""
+  }`}
+  disabled={story.chapter < 2}
+  onClick={openArchives}
+>
+  {story.chapter < 2 ? "🔒" : "📁"} COSMIC_NETWORK
+</button>
+
+{story.chapter >= 2 && (
+  <p className="archive-unlocked-notice">
+    [ NOTICE ] Previously restricted directory detected.
+  </p>
+)}
         </div>
     );
 
@@ -395,12 +435,32 @@ function restoreWorkstation() {
           <p>Unauthorized Access</p>
         </div>
       )}
+
+      {story.chapter >= 2 && (
+        <>
+          <div className="mission-objective">
+            <span>{story.chapter >= 3 ? "✓" : "○"}</span>
+            Recover classified research records
+            <strong>{classifiedOpened.length}/{CLASSIFIED_DOCUMENTS.length}</strong>
+          </div>
+          <div className="mission-progress">
+            <div style={{ width: `${(classifiedOpened.length / CLASSIFIED_DOCUMENTS.length) * 100}%` }} />
+          </div>
+          {story.chapter >= 3 && (
+            <>
+              <p>CHAPTER II COMPLETE</p>
+              <p>CHAPTER III UNLOCKED — She Knows</p>
+            </>
+          )}
+        </>
+      )}
     </div>
     );
     case "mail":
     return (
       <ConeMail
         chapter={story.chapter}
+        triggeredEvents={triggeredEvents}
         readMail={readMail}
         onRead={markMailAsRead}
       />
@@ -433,9 +493,9 @@ function restoreWorkstation() {
               {app.icon}
 
               {app.id === "mail" &&
-                getUnreadCount(story.chapter, readMail) > 0 && (
+                unreadCount > 0 && (
                   <small className="desktop-notification">
-                    {getUnreadCount(story.chapter, readMail)}
+                    {unreadCount}
                   </small>
                 )}
               </span>

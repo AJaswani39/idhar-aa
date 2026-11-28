@@ -24,12 +24,16 @@ export function updateDispleasure(current, change) {
   return Math.max(0, Math.min(100, current + change));
 }
 
+
 export const COSMIC_ACTIONS = {
   TERMINATE_INSTANCE: 25,
   DISCONNECT_NETWORK: 20,
   IGNORE_WARNING: 15,
   APOLOGIZE: -20,
   OBEY: -10,
+
+  READ_CLASSIFIED: 5,
+  OPEN_SEALED_ARCHIVE: 25,
 };
 
 export const COSMIC_WARNINGS = {
@@ -54,3 +58,4 @@ export const COSMIC_WARNINGS = {
     message: "BETU. BAS.",
   },
 };
+

@@ -1,3 +1,5 @@
+import { COSMIC_EVENTS } from "./cosmicEventEngine.js";
+
 export const MAIL = [
   {
     id: "welcome",
@@ -160,12 +162,36 @@ have you eaten?`,
   },
 ];
 
-export function getAvailableMail(chapter) {
-  return MAIL.filter((message) => message.chapter <= chapter);
+const EVENT_MAIL = {
+  [COSMIC_EVENTS.FIRST_INTERVENTION]: {
+    id: "intervention001",
+    sender: "Mummy Jaan",
+    address: "INSTANCE_0",
+    subject: "betu",
+    date: "NOW",
+    cosmic: true,
+    body: "that wasn't for you to read.",
+  },
+  [COSMIC_EVENTS.CHAPTER_THREE_UNLOCKED]: {
+    id: "workstation-anomaly001",
+    sender: "ConeOS Recovery System",
+    address: "recovery@coneos.internal",
+    subject: "Unusual Workstation Behavior",
+    date: "CURRENT SESSION",
+    body: "All classified research records have been recovered. Unusual workstation behavior continues despite the failed restoration. Investigation has advanced to Chapter III — She Knows.",
+  },
+};
+
+export function getAvailableMail(chapter, triggeredEvents = []) {
+  const delivered = [...new Set(triggeredEvents)]
+    .map((event) => EVENT_MAIL[event])
+    .filter(Boolean);
+
+  return [...MAIL.filter((message) => message.chapter <= chapter), ...delivered];
 }
 
-export function getUnreadCount(chapter, readMail) {
-  return getAvailableMail(chapter).filter(
+export function getUnreadCount(chapter, readMail, triggeredEvents = []) {
+  return getAvailableMail(chapter, triggeredEvents).filter(
     (message) => !readMail.includes(message.id)
   ).length;
 }

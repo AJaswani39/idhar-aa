@@ -302,3 +302,13 @@ button.file-item:hover {
 .desktop-window-wide {
   width: min(850px, calc(100% - 32px));
 }
+
+.archive-unlocked-notice {
+  color: #997777;
+  font-size: 11px;
+}
+
+.file-item:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

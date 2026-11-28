@@ -1,0 +1,163 @@
+.classified-archives {
+  color: #b5b5b5;
+}
+
+.archive-header {
+  margin: 20px 0;
+  padding: 18px;
+  background: #160e0e;
+  border: 1px solid #633333;
+}
+
+.archive-header h2 {
+  color: #c08080;
+  font-size: 20px;
+  letter-spacing: 3px;
+  margin-top: 0;
+  overflow-wrap: anywhere;
+}
+
+.archive-header p {
+  color: #976666;
+  font-size: 12px;
+}
+
+.archive-header span {
+  color: #774444;
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+
+.archive-progress {
+  color: #78888c;
+  font-size: 11px;
+  margin-bottom: 15px;
+}
+
+.archive-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.archive-file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #141719;
+  border: 1px solid #303638;
+  padding: 14px;
+  color: #aaaaaa;
+  font-family: inherit;
+  font-size: 12px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.archive-file:hover {
+  background: #24282a;
+  border-color: #666666;
+}
+
+.archive-file span {
+  color: #779988;
+}
+
+/* Sealed directory */
+
+.sealed-directory {
+  margin-top: 30px;
+  padding: 20px;
+  background: #100808;
+  border: 1px solid #552222;
+}
+
+.sealed-directory h3 {
+  color: #994444;
+  font-size: 14px;
+  letter-spacing: 3px;
+}
+
+.sealed-directory p {
+  color: #775555;
+  font-size: 11px;
+}
+
+.sealed-file {
+  width: 100%;
+  padding: 14px;
+  background: #180909;
+  border: 1px solid #663333;
+  color: #bb6666;
+  font-family: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: 0.3s;
+}
+
+.sealed-file:hover {
+  background: #330c0c;
+  border-color: #aa3333;
+}
+
+/* Classified document reader */
+
+.archive-document {
+  margin-top: 25px;
+  background: #08090a;
+  border: 1px solid #444444;
+  padding: 20px;
+}
+
+.archive-document header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #333333;
+  padding-bottom: 10px;
+}
+
+.archive-document header span {
+  color: #885555;
+  font-size: 10px;
+  letter-spacing: 3px;
+}
+
+.archive-document header button {
+  background: transparent;
+  border: none;
+  color: #888888;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.archive-document h3 {
+  color: #cccccc;
+  font-size: 15px;
+}
+
+.archive-document-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.9;
+}
+
+.archive-security-alert {
+  margin-top: 25px;
+  padding: 15px;
+  background: #190808;
+  border-left: 2px solid #993333;
+  color: #bb6666;
+  font-size: 11px;
+}
+
+.archive-complete {
+  margin-top: 20px;
+  padding: 15px;
+  color: #779988;
+  background: #101a15;
+  border: 1px solid #334438;
+}
