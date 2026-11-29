@@ -1,0 +1,78 @@
+.ending-screen {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: clamp(16px, 5vw, 48px);
+  background: #000;
+  color: #c8c8c8;
+}
+
+.ending-panel {
+  max-width: 42rem;
+  margin-inline: auto;
+  border: 1px solid #303030;
+  padding: clamp(16px, 4vw, 32px);
+}
+
+.ending-panel h1 {
+  color: #b47b7b;
+  overflow-wrap: anywhere;
+}
+
+.ending-panel h2 {
+  font-size: 1rem;
+  color: #c2ccc7;
+}
+
+.ending-panel p {
+  line-height: 1.65;
+}
+
+.ending-label {
+  color: #9b9b9b;
+  font-size: 0.82rem;
+  letter-spacing: 0.08em;
+}
+
+.ending-panel dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.35rem 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #252525;
+}
+
+.ending-panel dd {
+  margin: 0;
+  color: #b7c9bf;
+}
+
+.ending-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-top: 1.4rem;
+}
+
+.ending-actions button {
+  border: 1px solid #505050;
+  background: #090909;
+  padding: 0.55rem 0.75rem;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.ending-actions button:hover,
+.ending-actions button:focus-visible {
+  border-color: #b47b7b;
+}
+
+.ending-list {
+  list-style: none;
+  padding: 0;
+}
+
+.ending-list li {
+  border-top: 1px solid #252525;
+}

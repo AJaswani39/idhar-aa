@@ -87,3 +87,19 @@
     opacity: 1;
   }
 }
+
+.cosmic-font--deep-black {
+  color: #000000;
+  font-size: min(20vw, 35dvh);
+  font-weight: 900;
+  line-height: 0.95;
+  text-transform: uppercase;
+  text-shadow: 0 0 0.045em #1c1c1c, 0 0 0.08em #1c1c1c;
+  animation: cosmic-appear 3s ease-in both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cosmic-font {
+    animation: none;
+  }
+}

@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { playConnectionChime } from "./engine/soundEngine";
-import {
-  createCosmicSession,
-  reduceCosmicSession,
-} from "./engine/cosmicEventEngine";
+import { createRunState, GAME_PHASES, getSceneDuration, reduceGamePhase } from "./engine/gamePhaseEngine";
+import { discoverEnding, readEndings, saveEndings } from "./engine/endingCollection";
+import CosmicConsequence from "./components/CosmicConsequence";
+import { EndingCollection, EndingScreen } from "./components/EndingScreens";
 import { BEHAVIOR_MESSAGES } from "./engine/behaviorEngine";
 import useCosmicNarrative from "./useCosmicNarrative";
 import "./App.css";
 import CosmicMessage from "./components/CosmicMessage";
 import CosmicDesktop from "./components/CosmicDesktop";
-import {  getCosmicState, COSMIC_ACTIONS, COSMIC_WARNINGS, COSMIC_STATES} from "./engine/cosmicEngine";
+import {  getCosmicState, COSMIC_ACTIONS, COSMIC_WARNINGS} from "./engine/cosmicEngine";
 const bootMessages = [
   "[ OK ] Initializing ConeOS...",
   "[ OK ] Loading system resources...",
@@ -21,18 +21,20 @@ const bootMessages = [
   "mummyjaan.exe instance connected."
 ];
 
-function App() {
+function GameRun({ startImmediately, audioContextRef, enableAudio, discovered, onDiscover, onNewGame, onTitle }) {
+  const [run, advance] = useReducer(reduceGamePhase, startImmediately, createRunState);
   const [visibleCount, setVisibleCount] = useState(1);
-  const [session, dispatch] = useReducer(reduceCosmicSession, undefined, createCosmicSession);
+  const [collectionOpen, setCollectionOpen] = useState(false);
+  const { phase, scene, session, snapshot, endingId } = run;
+  const dispatch = useCallback((action) => advance({ type: "session", action }), []);
+  const booting = phase === GAME_PHASES.BOOTING;
+  const desktopReady = phase === GAME_PHASES.PLAYING;
   const { behavior, chimeCount, displeasure, interventionDeadline } = session;
-  const [started, setStarted] = useState(false);
-  const [desktopReady, setDesktopReady] = useState(false);
-  const [showVengeance, setShowVengeance] = useState(false);
   const bootComplete = visibleCount === bootMessages.length;
   const cosmicState = getCosmicState(displeasure);
-  const cosmicSilence = cosmicState === COSMIC_STATES.COSMIC_SILENCE;
+  const pastDeathGate = snapshot !== null;
   const warning = COSMIC_WARNINGS[cosmicState];
-  const audioContextRef = useRef(null);
+  const audioEnabled = useRef(false);
   const activeChimes = useRef(new Set());
   const nextChimeTime = useRef(0);
   const playedChimeCount = useRef(0);
@@ -41,9 +43,10 @@ function App() {
     ? behavior.messages[0]
     : undefined;
 
-  useCosmicNarrative({ session, dispatch, cosmicSilence, communicationId });
+  useCosmicNarrative({ session, dispatch, cosmicSilence: pastDeathGate, communicationId });
 
   const playChime = useCallback(() => {
+    if (!audioEnabled.current) return;
     const chimes = activeChimes.current;
     const chime = playConnectionChime(
       audioContextRef.current,
@@ -54,19 +57,21 @@ function App() {
       chimes.add(chime);
       nextChimeTime.current = chime.endTime;
     }
-  }, []);
+  }, [audioContextRef]);
 
   useLayoutEffect(() => {
-    if (cosmicSilence) return;
+    if (pastDeathGate) return;
+    audioEnabled.current = true;
     const chimes = activeChimes.current;
     return () => {
+      audioEnabled.current = false;
       chimes.forEach((chime) => chime.stop());
       chimes.clear();
     };
-  }, [cosmicSilence]);
+  }, [pastDeathGate]);
 
   useEffect(() => {
-    if (cosmicSilence) return;
+    if (pastDeathGate) return;
 
     while (playedChimeCount.current < chimeCount) {
       playedChimeCount.current += 1;
@@ -76,88 +81,77 @@ function App() {
       playedMessages.current.add(communicationId);
       playChime();
     }
-  }, [chimeCount, communicationId, cosmicSilence, playChime]);
+  }, [chimeCount, communicationId, pastDeathGate, playChime]);
 
   useEffect(() => {
-  if (!started || cosmicSilence) return;
+    if (!booting) return;
 
-  const timers = bootMessages.slice(1).map((_, index) =>
-    setTimeout(() => {
-      setVisibleCount(index + 2);
+    const timers = bootMessages.slice(1).map((_, index) =>
+      setTimeout(() => {
+        setVisibleCount(index + 2);
+        if (index + 2 === bootMessages.length) playChime();
+      }, (index + 1) * 1000)
+    );
+    const desktopTimer = setTimeout(() => {
+      advance({ type: "boot-complete" });
+    }, (bootMessages.length - 1) * 1000 + 2000);
 
-      if (index + 2 === bootMessages.length) {
-        playChime();
-      }
-    }, (index + 1) * 1000)
-  );
+    return () => {
+      timers.forEach((timer) => clearTimeout(timer));
+      clearTimeout(desktopTimer);
+    };
+  }, [booting, playChime]);
 
-  const desktopTimer = setTimeout(() => {
-    setDesktopReady(true);
-  }, (bootMessages.length - 1) * 1000 + 2000);
-
-  return () => {
-    timers.forEach((timer) => clearTimeout(timer));
-    clearTimeout(desktopTimer);
-  };
-}, [cosmicSilence, playChime, started]);
-
-
+  const duration = getSceneDuration(run);
   useEffect(() => {
-    if (!cosmicSilence) return;
-
-    const timer = setTimeout(() => {
-      setShowVengeance(true);
-    }, 5000);
-
+    if (duration === null) return;
+    const timer = setTimeout(() => advance({ type: "scene-complete", phase, scene }), duration);
     return () => clearTimeout(timer);
-  }, [cosmicSilence]);
+  }, [duration, phase, scene]);
 
-  function performAction(action) {
-  dispatch({ type: "displeasure", change: action });
-}
+  useEffect(() => {
+    if (phase === GAME_PHASES.ENDING) onDiscover(endingId);
+  }, [endingId, onDiscover, phase]);
 
-function terminateInstance() {
-  performAction(COSMIC_ACTIONS.TERMINATE_INSTANCE);
-}
-
-function apologize() {
-  performAction(COSMIC_ACTIONS.APOLOGIZE);
-}
-
-  function startGame() {
-    try {
-      audioContextRef.current ??= new AudioContext();
-
-      audioContextRef.current.resume().catch(console.warn);
-    } catch (error) {
-      console.warn("Audio unavailable:", error);
-    }
-
-    setStarted(true);
+  function performAction(change) {
+    dispatch({ type: "displeasure", change });
   }
-  if (!started) {
+
+  if (collectionOpen) {
+    return <EndingCollection discovered={discovered} onBack={() => setCollectionOpen(false)} />;
+  }
+
+  if (phase === GAME_PHASES.TITLE) {
     return (
       <main className="title-screen">
-        <h1> IDHAR AA</h1>
-        <p> A Cosmic Network Experience</p>
-
-        <button onClick={startGame}>
-          Initialize ConeOS 
+        <h1>IDHAR AA</h1>
+        <p>A Cosmic Network Experience</p>
+        <button onClick={() => {
+          enableAudio();
+          advance({ type: "initialize" });
+        }}>
+          Initialize ConeOS
         </button>
-        <small> Development Build 0.1.2 </small>
-      </main>
-    )
-  }
-  if (cosmicSilence) {
-    return (
-      <main className="cosmic-void">
-        {showVengeance && (
-          <CosmicMessage register="vengeance">
-            idhar aa.
-          </CosmicMessage>
-        )}
+        <button onClick={() => setCollectionOpen(true)}>Ending Collection</button>
+        <small>Development Build 0.1.3</small>
       </main>
     );
+  }
+
+  if (phase === GAME_PHASES.ENDING) {
+    return (
+      <EndingScreen
+        endingId={endingId}
+        snapshot={snapshot}
+        onNewGame={onNewGame}
+        onTitle={onTitle}
+        onCollection={() => setCollectionOpen(true)}
+      />
+    );
+  }
+
+  if (pastDeathGate) {
+    return <CosmicConsequence run={run} onChoose={(choice) => advance({ type: "summon", choice })} />;
   }
 
   if (desktopReady) {
@@ -207,14 +201,14 @@ function apologize() {
 
           <button
             className="terminate-button"
-            onClick={terminateInstance}
+            onClick={() => performAction(COSMIC_ACTIONS.TERMINATE_INSTANCE)}
           >
             Terminate Process
           </button>
 
           <button
   className="terminate-button"
-  onClick={apologize}
+  onClick={() => performAction(COSMIC_ACTIONS.APOLOGIZE)}
 >
   Sorry, Mummy Jaan
 </button>
@@ -235,4 +229,48 @@ function apologize() {
   );
 }
 
-export default App;
+export default function App() {
+  const [run, setRun] = useState({ id: 0, startImmediately: false });
+  const [discovered, setDiscovered] = useState(() => readEndings());
+  const audioContextRef = useRef(null);
+
+  useEffect(() => {
+    saveEndings(discovered);
+  }, [discovered]);
+
+  useEffect(() => () => {
+    audioContextRef.current?.close().catch(console.warn);
+    audioContextRef.current = null;
+  }, []);
+
+  const onDiscover = useCallback((id) => {
+    setDiscovered((previous) => discoverEnding(previous, id));
+  }, []);
+
+  function enableAudio() {
+    try {
+      audioContextRef.current ??= new AudioContext();
+      audioContextRef.current.resume().catch(console.warn);
+    } catch (error) {
+      console.warn("Audio unavailable:", error);
+    }
+  }
+
+  function startFresh(startImmediately) {
+    if (startImmediately) enableAudio();
+    setRun((previous) => ({ id: previous.id + 1, startImmediately }));
+  }
+
+  return (
+    <GameRun
+      key={run.id}
+      startImmediately={run.startImmediately}
+      audioContextRef={audioContextRef}
+      enableAudio={enableAudio}
+      discovered={discovered}
+      onDiscover={onDiscover}
+      onNewGame={() => startFresh(true)}
+      onTitle={() => startFresh(false)}
+    />
+  );
+}

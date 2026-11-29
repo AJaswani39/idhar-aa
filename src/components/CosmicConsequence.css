@@ -1,0 +1,93 @@
+.consequence-screen {
+  cursor: none;
+  padding: 1rem;
+}
+
+.consequence-awaiting-choice {
+  cursor: auto;
+}
+
+.summoning-centered {
+  position: relative;
+}
+
+.summoning-choices {
+  position: absolute;
+  top: calc(100% + 1rem);
+  left: 50%;
+  display: flex;
+  gap: 0.75rem;
+  transform: translateX(-50%);
+  animation: cosmic-appear 1.8s ease-in both;
+}
+
+.summoning-choices-exit {
+  pointer-events: none;
+  animation: summoning-fade-out 650ms ease-out both;
+}
+
+@keyframes summoning-fade-out {
+  to { opacity: 0; }
+}
+
+.summoning-choices button {
+  padding: 0.45rem 0.6rem;
+  background: #000;
+  border: 1px solid #303030;
+  color: #a0a0a0;
+  font: inherit;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.summoning-choices button:enabled {
+  cursor: pointer;
+}
+
+.summoning-choices button:enabled:hover,
+.summoning-choices button:focus-visible {
+  border-color: #999;
+  color: #e0e0e0;
+}
+
+.consequence-report {
+  color: #9aa9a3;
+  font-size: clamp(0.75rem, 2.6vw, 0.9rem);
+  white-space: pre-line;
+  line-height: 1.8;
+  text-align: center;
+}
+
+.keenchh-step {
+  transform: scale(var(--keenchh-scale));
+}
+
+.keenchh-step .cosmic-font {
+  animation: none;
+}
+
+.keenchh-still {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .summoning-choices {
+    animation: none;
+  }
+
+  .summoning-choices-exit {
+    opacity: 0;
+  }
+
+  .keenchh-step {
+    transform: none;
+  }
+
+  .keenchh-progress {
+    display: none;
+  }
+
+  .keenchh-still {
+    display: inline;
+  }
+}

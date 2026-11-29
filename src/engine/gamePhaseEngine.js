@@ -1,0 +1,121 @@
+import { CLASSIFIED_DOCUMENTS, SEALED_DOCUMENT } from "./archiveEngine.js";
+import { COSMIC_ACTIONS, COSMIC_STATES, getCosmicState } from "./cosmicEngine.js";
+import { COSMIC_EVENTS, createCosmicSession, reduceCosmicSession } from "./cosmicEventEngine.js";
+import { DEATH_GATE_TRIGGERS, ENDINGS, selectEnding, SUMMONING_CHOICES } from "./consequenceEngine.js";
+import { getMissionChapters } from "./missionEngine.js";
+import { DOCUMENTS } from "./storyEngine.js";
+import { parseTerminalCommand } from "./terminalEngine.js";
+
+export const GAME_PHASES = {
+  TITLE: "TITLE",
+  BOOTING: "BOOTING",
+  PLAYING: "PLAYING",
+  COSMIC_SILENCE: "COSMIC_SILENCE",
+  COSMIC_VENGEANCE: "COSMIC_VENGEANCE",
+  SUMMONING: "SUMMONING",
+  DEEP_BLACK_SILENCE: "DEEP_BLACK_SILENCE",
+  CONSEQUENCE: "CONSEQUENCE",
+  ENDING: "ENDING",
+};
+
+const PHASE = GAME_PHASES;
+
+export function createRunState(startImmediately = false) {
+  return {
+    phase: startImmediately ? PHASE.BOOTING : PHASE.TITLE,
+    session: createCosmicSession(),
+    snapshot: null,
+    endingId: null,
+    scene: 0,
+  };
+}
+
+function getTrigger(action) {
+  if (action.type === "open-archive") {
+    return action.id === SEALED_DOCUMENT.id ? DEATH_GATE_TRIGGERS.SEALED : DEATH_GATE_TRIGGERS.CLASSIFIED;
+  }
+  if (action.type === "displeasure") {
+    if (action.change === COSMIC_ACTIONS.TERMINATE_INSTANCE) return DEATH_GATE_TRIGGERS.TERMINATION;
+    if (action.change === COSMIC_ACTIONS.DISCONNECT_NETWORK) return DEATH_GATE_TRIGGERS.DISCONNECTION;
+  }
+  if (action.type === "terminal-command" && parseTerminalCommand(action.input) === "cosmic --disconnect") {
+    return DEATH_GATE_TRIGGERS.DISCONNECTION;
+  }
+  return DEATH_GATE_TRIGGERS.OTHER;
+}
+
+function captureSnapshot(session, action) {
+  const { behavior, story } = session;
+  const mission = getMissionChapters(session).at(-1);
+  return Object.freeze({
+    chapter: story.chapter,
+    chapterTitle: mission.title,
+    objectivesResolved: mission.completed,
+    objectivesRequired: mission.total,
+    ordinaryDocuments: Object.freeze([...story.recoveredDocuments]),
+    classifiedDocuments: Object.freeze([...session.classifiedOpened]),
+    researchTotal: DOCUMENTS.length + CLASSIFIED_DOCUMENTS.length,
+    terminationAttempts: behavior.terminationAttempts,
+    disconnectionAttempts: behavior.disconnectionAttempts,
+    apologies: behavior.apologies,
+    warningsAcknowledged: Object.freeze([...behavior.warningsAcknowledged]),
+    sealedOpened: session.sealedOpened,
+    nullZoneAuthorized: session.triggeredEvents.includes(COSMIC_EVENTS.NULL_ZONE_AUTHORIZED),
+    trigger: getTrigger(action),
+  });
+}
+
+export function getSceneDuration(run) {
+  switch (run.phase) {
+    case PHASE.COSMIC_SILENCE: return 5000;
+    case PHASE.COSMIC_VENGEANCE: return 6000;
+    case PHASE.DEEP_BLACK_SILENCE: return run.scene === -1 ? 5000 : 6000;
+    case PHASE.CONSEQUENCE:
+      return run.scene === -1 ? 650 : ENDINGS[run.endingId].steps[run.scene].duration;
+    default: return null;
+  }
+}
+
+export function reduceGamePhase(run, action) {
+  switch (action.type) {
+    case "initialize":
+      return run.phase === PHASE.TITLE ? { ...run, phase: PHASE.BOOTING } : run;
+    case "boot-complete":
+      return run.phase === PHASE.BOOTING ? { ...run, phase: PHASE.PLAYING } : run;
+    case "session": {
+      if (run.phase !== PHASE.BOOTING && run.phase !== PHASE.PLAYING) return run;
+      const session = reduceCosmicSession(run.session, action.action);
+      if (session === run.session) return run;
+      if (getCosmicState(session.displeasure) !== COSMIC_STATES.COSMIC_SILENCE) return { ...run, session };
+      return { ...run, session, phase: PHASE.COSMIC_SILENCE, snapshot: captureSnapshot(session, action.action) };
+    }
+    case "summon":
+      if (run.phase !== PHASE.SUMMONING || !Object.values(SUMMONING_CHOICES).includes(action.choice)) return run;
+      return {
+        ...run,
+        phase: action.choice === SUMMONING_CHOICES.STAY_SEATED ? PHASE.DEEP_BLACK_SILENCE : PHASE.CONSEQUENCE,
+        scene: -1,
+        endingId: selectEnding(run.snapshot, action.choice),
+      };
+    case "scene-complete":
+      return action.phase === run.phase && action.scene === run.scene ? advanceScene(run) : run;
+    default:
+      return run;
+  }
+}
+
+function advanceScene(run) {
+  switch (run.phase) {
+    case PHASE.COSMIC_SILENCE: return { ...run, phase: PHASE.COSMIC_VENGEANCE };
+    case PHASE.COSMIC_VENGEANCE: return { ...run, phase: PHASE.SUMMONING };
+    case PHASE.DEEP_BLACK_SILENCE:
+      return run.scene === -1
+        ? { ...run, scene: 0 }
+        : { ...run, phase: PHASE.CONSEQUENCE, scene: 0 };
+    case PHASE.CONSEQUENCE:
+      return run.scene + 1 < ENDINGS[run.endingId].steps.length
+        ? { ...run, scene: run.scene + 1 }
+        : { ...run, phase: PHASE.ENDING };
+    default: return run;
+  }
+}
