@@ -1,10 +1,11 @@
-import { useState, useEffect, useReducer, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { playConnectionChime } from "./engine/soundEngine";
 import {
-  COSMIC_EVENTS,
   createCosmicSession,
   reduceCosmicSession,
 } from "./engine/cosmicEventEngine";
+import { BEHAVIOR_MESSAGES } from "./engine/behaviorEngine";
+import useCosmicNarrative from "./useCosmicNarrative";
 import "./App.css";
 import CosmicMessage from "./components/CosmicMessage";
 import CosmicDesktop from "./components/CosmicDesktop";
@@ -23,7 +24,7 @@ const bootMessages = [
 function App() {
   const [visibleCount, setVisibleCount] = useState(1);
   const [session, dispatch] = useReducer(reduceCosmicSession, undefined, createCosmicSession);
-  const { displeasure, interventionDeadline, triggeredEvents } = session;
+  const { behavior, chimeCount, displeasure, interventionDeadline } = session;
   const [started, setStarted] = useState(false);
   const [desktopReady, setDesktopReady] = useState(false);
   const [showVengeance, setShowVengeance] = useState(false);
@@ -32,43 +33,60 @@ function App() {
   const cosmicSilence = cosmicState === COSMIC_STATES.COSMIC_SILENCE;
   const warning = COSMIC_WARNINGS[cosmicState];
   const audioContextRef = useRef(null);
-  const interventionChimePlayed = useRef(false);
-  const interventionOccurred = triggeredEvents.includes(COSMIC_EVENTS.FIRST_INTERVENTION);
+  const activeChimes = useRef(new Set());
+  const nextChimeTime = useRef(0);
+  const playedChimeCount = useRef(0);
+  const playedMessages = useRef(new Set());
+  const communicationId = desktopReady && interventionDeadline === null && session.authorizationSequence === null
+    ? behavior.messages[0]
+    : undefined;
 
-  useEffect(() => {
-    if (cosmicSilence || interventionDeadline === null) return;
+  useCosmicNarrative({ session, dispatch, cosmicSilence, communicationId });
 
-    const timer = setTimeout(() => {
-      dispatch({ type: "intervention-due", deadline: interventionDeadline });
-    }, Math.ceil(Math.max(0, interventionDeadline - performance.now())));
-
-    return () => clearTimeout(timer);
-  }, [cosmicSilence, interventionDeadline]);
-
-  useEffect(() => {
-    if (cosmicSilence) {
-      const audioContext = audioContextRef.current;
-      if (audioContext?.state === "running") {
-        audioContext.suspend().catch(console.warn);
-      }
-      return;
+  const playChime = useCallback(() => {
+    const chimes = activeChimes.current;
+    const chime = playConnectionChime(
+      audioContextRef.current,
+      nextChimeTime.current,
+      () => chimes.delete(chime)
+    );
+    if (chime) {
+      chimes.add(chime);
+      nextChimeTime.current = chime.endTime;
     }
+  }, []);
 
-    if (interventionOccurred && !interventionChimePlayed.current) {
-      interventionChimePlayed.current = true;
-      playConnectionChime(audioContextRef.current);
-    }
-  }, [cosmicSilence, interventionOccurred]);
+  useLayoutEffect(() => {
+    if (cosmicSilence) return;
+    const chimes = activeChimes.current;
+    return () => {
+      chimes.forEach((chime) => chime.stop());
+      chimes.clear();
+    };
+  }, [cosmicSilence]);
 
   useEffect(() => {
-  if (!started) return;
+    if (cosmicSilence) return;
+
+    while (playedChimeCount.current < chimeCount) {
+      playedChimeCount.current += 1;
+      playChime();
+    }
+    if (BEHAVIOR_MESSAGES[communicationId]?.chime && !playedMessages.current.has(communicationId)) {
+      playedMessages.current.add(communicationId);
+      playChime();
+    }
+  }, [chimeCount, communicationId, cosmicSilence, playChime]);
+
+  useEffect(() => {
+  if (!started || cosmicSilence) return;
 
   const timers = bootMessages.slice(1).map((_, index) =>
     setTimeout(() => {
       setVisibleCount(index + 2);
 
       if (index + 2 === bootMessages.length) {
-        playConnectionChime(audioContextRef.current);
+        playChime();
       }
     }, (index + 1) * 1000)
   );
@@ -81,7 +99,7 @@ function App() {
     timers.forEach((timer) => clearTimeout(timer));
     clearTimeout(desktopTimer);
   };
-}, [started]);
+}, [cosmicSilence, playChime, started]);
 
 
   useEffect(() => {
@@ -126,7 +144,7 @@ function apologize() {
         <button onClick={startGame}>
           Initialize ConeOS 
         </button>
-        <small> Development Build 0.1.0 </small>
+        <small> Development Build 0.1.2 </small>
       </main>
     )
   }
@@ -146,6 +164,7 @@ function apologize() {
   return (
     <CosmicDesktop
       session={session}
+      communicationId={communicationId}
       dispatch={dispatch}
       performAction={performAction}
       warning={warning}

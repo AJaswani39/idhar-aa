@@ -312,3 +312,47 @@ button.file-item:hover {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+.cosmic-communication-actions .desktop-button {
+  margin-top: 8px;
+}
+
+.cosmic-communication.is-unsolicited {
+  position: fixed;
+  z-index: 20;
+  right: 12px;
+  bottom: 54px;
+  width: min(20rem, calc(100% - 24px));
+  box-sizing: border-box;
+  background: #101416;
+  border: 1px solid #455357;
+  box-shadow: 0 8px 24px #0008;
+}
+
+.mission-objectives {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.mission-objective-current {
+  padding-inline: 8px;
+  border-inline-start: 2px solid #66bb88;
+  background: #172220;
+}
+
+.mission-objective p {
+  margin: 4px 0 0;
+  color: #aabbcc;
+}
+
+.mission-chapter-summary {
+  margin-top: 16px;
+  padding: 8px 12px;
+  border: 1px solid #303a3e;
+}
+
+.mission-chapter-summary summary {
+  cursor: pointer;
+  color: #aabbcc;
+}

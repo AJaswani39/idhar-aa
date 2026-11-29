@@ -11,6 +11,7 @@ function ClassifiedArchives({
   sealedOpened,
   sealedCorrupted,
   selectedArchive,
+  authorizationAppendix,
   onRead,
   onCloseDocument,
   onBack,
@@ -91,6 +92,7 @@ function ClassifiedArchives({
           ) : (
             <div className="archive-document-body">
               {selectedArchive.content}
+              {authorizationAppendix && `\n\n${authorizationAppendix}`}
             </div>
           )}
 

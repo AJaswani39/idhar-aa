@@ -1,7 +1,7 @@
-export function playConnectionChime(audioContext) {
+export function playConnectionChime(audioContext, earliestStart = 0, onEnd) {
   if (!audioContext || audioContext.state !== "running") return;
 
-  const now = audioContext.currentTime;
+  const now = Math.max(audioContext.currentTime, earliestStart);
 
   const notes = [
     { frequency: 523.25, delay: 0 },
@@ -9,7 +9,7 @@ export function playConnectionChime(audioContext) {
     { frequency: 783.99, delay: 0.36 },
   ];
 
-  notes.forEach(({ frequency, delay }) => {
+  const voices = notes.map(({ frequency, delay }, index) => {
     const oscillator = audioContext.createOscillator();
     const gain = audioContext.createGain();
 
@@ -32,8 +32,25 @@ export function playConnectionChime(audioContext) {
     oscillator.stop(startTime + 1.3);
 
     oscillator.onended = () => {
+      oscillator.onended = null;
       oscillator.disconnect();
       gain.disconnect();
+      if (index === notes.length - 1) onEnd?.();
     };
+
+    return { oscillator, gain };
   });
+
+  return {
+    endTime: now + notes.at(-1).delay + 1.3,
+    stop() {
+      voices.forEach(({ oscillator, gain }) => {
+        if (!oscillator.onended) return;
+        oscillator.onended = null;
+        gain.disconnect();
+        oscillator.disconnect();
+        oscillator.stop();
+      });
+    },
+  };
 }

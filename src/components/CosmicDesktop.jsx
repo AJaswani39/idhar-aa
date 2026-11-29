@@ -1,13 +1,16 @@
+import MissionControl from "./MissionControl";
+import { FRAGMENTS, NULL_ZONE_ARCHIVE_ID } from "../engine/authorizationEngine";
+import ConeTerminal from "./ConeTerminal";
+import CosmicCommunication from "./CosmicCommunication";
+import { BEHAVIOR_MESSAGES } from "../engine/behaviorEngine";
+import { COSMIC_EVENTS } from "../engine/cosmicEventEngine";
 import { useState, useRef } from "react";
-import CosmicMessage from "./CosmicMessage";
 import { COSMIC_ACTIONS } from "../engine/cosmicEngine";
 import "./CosmicDesktop.css";
 import ConeMail from "./ConeMail";
 import { getUnreadCount } from "../engine/mailEngine";
 import {
   DOCUMENTS,
-  canRestoreWorkstation,
-  getMissionProgress,
 } from "../engine/storyEngine";
 import ClassifiedArchives from "./ClassifiedArchives";
 
@@ -44,8 +47,11 @@ const applications = [
 },
 ];
 
+const terminalApplication = { id: "terminal", name: "ConeOS Terminal", icon: "⌨" };
+
 function CosmicDesktop({
   session,
+  communicationId,
   dispatch,
   performAction,
   warning,
@@ -58,11 +64,20 @@ function CosmicDesktop({
   const { story, classifiedOpened, sealedOpened, sealedCorrupted, triggeredEvents, selectedArchiveId } = session;
   const [selectedDocument, setSelectedDocument] = useState(null);
   const [readMail, setReadMail] = useState([]);
-  const progress = getMissionProgress(story);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const selectedArchive = selectedArchiveId === SEALED_DOCUMENT.id
     ? SEALED_DOCUMENT
     : CLASSIFIED_DOCUMENTS.find((document) => document.id === selectedArchiveId);
+  const availableApplications = story.chapter >= 3 ? [...applications, terminalApplication] : applications;
+  const nullZoneDiscovered = triggeredEvents.includes(COSMIC_EVENTS.NULL_ZONE_DISCOVERED);
+  const disconnected = session.terminal.reconnectDeadline !== null;
+  const communication = BEHAVIOR_MESSAGES[communicationId];
+  const warningId = `warning-${cosmicState}`;
+
+  function dismissCommunication(id, acknowledged = false) {
+    dispatch({ type: "dismiss-communication", id, acknowledged });
+  }
+
   const unreadCount = getUnreadCount(story.chapter, readMail, triggeredEvents);
 
   const [position, setPosition] = useState({
@@ -74,6 +89,9 @@ function CosmicDesktop({
   const workspaceRef = useRef(null);
 
   function openApplication(id) {
+    if (id === "files" && archiveOpen && selectedArchiveId === NULL_ZONE_ARCHIVE_ID) {
+      dispatch({ type: "resume-archive" });
+    }
     setActiveApp(id);
     setPosition({ x: 0, y: 0 });
   }
@@ -171,6 +189,7 @@ function restoreWorkstation() {
 function openArchives() {
   if (story.chapter < 2) return;
 
+  dispatch({ type: "access-archive" });
   setArchiveOpen(true);
   setSelectedDocument(null);
 }
@@ -184,6 +203,7 @@ function closeArchive() {
 }
 
   function markMailAsRead(messageId) {
+  dispatch({ type: "read-mail", id: messageId });
   setReadMail((previous) => {
     if (previous.includes(messageId)) {
       return previous;
@@ -202,6 +222,9 @@ function closeArchive() {
       sealedOpened={sealedOpened}
       sealedCorrupted={sealedCorrupted}
       selectedArchive={selectedArchive}
+      authorizationAppendix={nullZoneDiscovered && selectedArchiveId === NULL_ZONE_ARCHIVE_ID
+        ? `RESEARCH AUTHORIZATION APPENDIX\nAUTHORIZATION FRAGMENT 01: ${FRAGMENTS[0]}`
+        : null}
       onRead={readArchive}
       onCloseDocument={closeArchive}
       onBack={() => {
@@ -293,7 +316,7 @@ function closeArchive() {
             <div className="desktop-process protected">
               <span>mummyjaan.exe</span>
               <span>0000</span>
-              <span>Connected</span>
+              <span>{disconnected ? "Unreachable" : "Connected"}</span>
             </div>
 
             <button
@@ -334,7 +357,7 @@ function closeArchive() {
             <p>Instance: 0000</p>
 
             <p className="network-connected">
-              Status: CONNECTED
+              Status: {disconnected ? "DISCONNECTED" : "CONNECTED"}
             </p>
             <button
             className="desktop-button"
@@ -355,107 +378,14 @@ function closeArchive() {
           </div>
         );
       case "mission":
-  return (
-    <div className="mission-control">
-      <h3>WORKSTATION RECOVERY PROTOCOL</h3>
-
-      <p className="system-label">
-        Assignment: CRW-001
-      </p>
-
-      <p>
-        Recover archived research materials and
-        restore normal workstation operation.
-      </p>
-
-      <hr />
-
-      <div className="mission-objective">
-        <span>
-          {progress.recovered === progress.required
-            ? "✓"
-            : "○"}
-        </span>
-
-        Recover research documents
-
-        <strong>
-          {progress.recovered}/{progress.required}
-        </strong>
-      </div>
-
-      <div className="mission-progress">
-        <div
-          style={{
-            width: `${
-              (progress.recovered / progress.required) * 100
-            }%`,
-          }}
+        return <MissionControl session={session} onRestore={restoreWorkstation} />;
+    case "terminal":
+      return (
+        <ConeTerminal
+          terminal={session.terminal}
+          onCommand={(input) => dispatch({ type: "terminal-command", input, now: performance.now() })}
         />
-      </div>
-
-      <div className="mission-objective">
-        <span>
-          {progress.networkInvestigated ? "✓" : "○"}
-        </span>
-
-        Investigate unidentified network connection
-      </div>
-
-      <div className="mission-objective">
-        <span>
-          {progress.restorationAttempted ? "!" : "○"}
-        </span>
-
-        Restore workstation to factory settings
-      </div>
-
-      <button
-        className="desktop-button"
-        disabled={!canRestoreWorkstation(story)}
-        onClick={restoreWorkstation}
-      >
-        Restore Factory Settings
-      </button>
-
-      {story.restorationAttempted && (
-        <div className="restoration-failure">
-          <p>[ ERROR ] Factory restoration failed.</p>
-          <p>Unrecognized system dependency.</p>
-          <p>Dependency: mummyjaan.exe</p>
-          <p>Removal permissions: NONE</p>
-
-          <CosmicMessage register="betu">
-            betu, what are you doing?
-          </CosmicMessage>
-
-          <hr />
-
-          <p>CHAPTER II UNLOCKED</p>
-          <p>Unauthorized Access</p>
-        </div>
-      )}
-
-      {story.chapter >= 2 && (
-        <>
-          <div className="mission-objective">
-            <span>{story.chapter >= 3 ? "✓" : "○"}</span>
-            Recover classified research records
-            <strong>{classifiedOpened.length}/{CLASSIFIED_DOCUMENTS.length}</strong>
-          </div>
-          <div className="mission-progress">
-            <div style={{ width: `${(classifiedOpened.length / CLASSIFIED_DOCUMENTS.length) * 100}%` }} />
-          </div>
-          {story.chapter >= 3 && (
-            <>
-              <p>CHAPTER II COMPLETE</p>
-              <p>CHAPTER III UNLOCKED — She Knows</p>
-            </>
-          )}
-        </>
-      )}
-    </div>
-    );
+      );
     case "mail":
     return (
       <ConeMail
@@ -483,7 +413,7 @@ function closeArchive() {
         </div>
 
         <div className="desktop-icons">
-          {applications.map((app) => (
+          {availableApplications.map((app) => (
             <button
               key={app.id}
               className="desktop-icon"
@@ -526,7 +456,7 @@ function closeArchive() {
                 onLostPointerCapture={stopDrag}
               >
                 {
-                  applications.find(
+                  availableApplications.find(
                     (app) => app.id === activeApp
                   )?.name
                 }
@@ -548,18 +478,23 @@ function closeArchive() {
         )}
       </div>
 
-      {displeasure > 0 && warning && (
-        <div
-          className="desktop-cosmic-warning"
-          aria-live="polite"
-        >
-          <CosmicMessage
-            key={cosmicState}
-            register={warning.register}
-          >
-            {warning.message}
-          </CosmicMessage>
-        </div>
+      {communication ? (
+        <CosmicCommunication
+          key={communicationId}
+          message={communication}
+          onDismiss={() => dismissCommunication(communicationId)}
+          onAcknowledge={communication.warning ? () => dismissCommunication(communicationId, true) : undefined}
+        />
+      ) : displeasure > 0 && warning && (
+        <CosmicCommunication
+          key={warningId}
+          message={{ text: warning.message, register: warning.register }}
+          onAcknowledge={
+            session.interventionDeadline === null && !session.behavior.warningsAcknowledged.includes(warningId)
+              ? () => dismissCommunication(warningId, true)
+              : undefined
+          }
+        />
       )}
 
       <footer className="desktop-taskbar">
@@ -568,7 +503,7 @@ function closeArchive() {
         <span>Workstation 001</span>
 
         <span className="network-connected">
-          ● Cosmic Network Connected
+          ● Cosmic Network {disconnected ? "Disconnected" : "Connected"}
         </span>
       </footer>
 

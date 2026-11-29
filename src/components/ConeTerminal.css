@@ -1,0 +1,34 @@
+.terminal-output {
+  box-sizing: border-box;
+  height: min(16rem, 38vh);
+  overflow: auto;
+  margin: 0 0 12px;
+  padding: 12px;
+  border: 1px solid #303a3e;
+  background: #080a0b;
+  color: #b3d3c0;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.terminal-form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.terminal-form input {
+  flex: 1 1 8ch;
+  min-width: 0;
+  background: #080a0b;
+  border: 1px solid #455357;
+  color: inherit;
+  font: inherit;
+  padding: 6px 8px;
+}
+
+.terminal-form .desktop-button {
+  margin: 0;
+}

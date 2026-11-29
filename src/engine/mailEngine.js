@@ -1,3 +1,4 @@
+import { FRAGMENTS, NULL_ZONE_MAIL_ID } from "./authorizationEngine.js";
 import { COSMIC_EVENTS } from "./cosmicEventEngine.js";
 
 export const MAIL = [
@@ -163,6 +164,44 @@ have you eaten?`,
 ];
 
 const EVENT_MAIL = {
+  [COSMIC_EVENTS.NULL_ZONE_AUTHORIZED]: {
+    id: "null-zone-authorized",
+    sender: "ConeOS Recovery System",
+    address: "recovery@coneos.internal",
+    subject: "Null Zone Protocol Authorized",
+    date: "CURRENT SESSION",
+    body: `Authorization has been accepted.
+
+The isolation environment is ready for deployment.
+
+WARNING:
+
+Upon entering the Null Zone, all conventional workstation applications will become unavailable.
+
+The research team cannot guarantee the integrity of communications within the isolation environment.
+
+Proceed only when prepared.`,
+  },
+  [COSMIC_EVENTS.NULL_ZONE_DISCOVERED]: {
+    id: NULL_ZONE_MAIL_ID,
+    sender: "Previous Operator",
+    address: "operator001@coneos.internal",
+    subject: "There may be another way",
+    date: "CURRENT SESSION",
+    body: `I found something beneath the network infrastructure.
+
+A research environment designed to exist outside every known connection.
+
+They called it the Null Zone.
+
+If the documentation is correct, nothing can reach you there.
+
+Not even her.
+
+AUTHORIZATION FRAGMENT 02: ${FRAGMENTS[1]}
+
+Enter the fragments in numerical order, separated by hyphens.`,
+  },
   [COSMIC_EVENTS.FIRST_INTERVENTION]: {
     id: "intervention001",
     sender: "Mummy Jaan",
