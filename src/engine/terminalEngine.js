@@ -50,7 +50,7 @@ export function parseTerminalCommand(input) {
   return input.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
-export function getTerminalResponse(command, { disconnected, locationQueries, nullZoneDiscovered, authorized, fragments }) {
+export function getTerminalResponse(command, { disconnected, locationQueries, nullZoneDiscovered, authorized, fragments, nullZoneCompleted }) {
   switch (command) {
     case "help":
       return [...COMMANDS].map(([name, description]) => `${name} — ${description}`).join("\n");
@@ -77,6 +77,7 @@ export function getTerminalResponse(command, { disconnected, locationQueries, nu
     case "cosmic --inspect":
       return INSPECT_REPORT;
     case "nullzone --status":
+      if (nullZoneCompleted) return "NULL ZONE PROTOCOL\nSTATUS: FIELD SESSION COMPLETE\nAUTHORIZATION: GRANTED";
       return authorized
         ? "NULL ZONE PROTOCOL\nSTATUS: READY\nAUTHORIZATION: GRANTED"
         : NULL_ZONE_REPORT;
@@ -87,7 +88,8 @@ export function getTerminalResponse(command, { disconnected, locationQueries, nu
     case "nullzone --fragments":
       return formatFragments(fragments);
     case "nullzone --enter":
-      if (authorized) return "NULL ZONE PROTOCOL: AUTHORIZED — READY FOR DEPLOYMENT. ENTRY WILL BE AVAILABLE IN v0.2.0.";
+      if (nullZoneCompleted) return "NZ-003 FIELD SESSION COMPLETE — REVIEW THE REPORT IN MISSION CONTROL.";
+      if (authorized) return "NZ-003 AUTHORIZATION VERIFIED — INITIATING ISOLATION.";
       return nullZoneDiscovered
         ? "ENTRY UNAVAILABLE — NULL ZONE PROTOCOL DORMANT"
         : "ENTRY DENIED — AUTHORIZATION REQUIRED";

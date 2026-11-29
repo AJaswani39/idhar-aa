@@ -164,6 +164,15 @@ have you eaten?`,
 ];
 
 const EVENT_MAIL = {
+  [COSMIC_EVENTS.NULL_ZONE_COMPLETED]: {
+    id: "null-zone-betu",
+    sender: "Mummy Jaan",
+    address: "INSTANCE_0",
+    subject: "betu",
+    date: "NOW",
+    cosmic: true,
+    body: "you were looking in the wrong place.",
+  },
   [COSMIC_EVENTS.NULL_ZONE_AUTHORIZED]: {
     id: "null-zone-authorized",
     sender: "ConeOS Recovery System",

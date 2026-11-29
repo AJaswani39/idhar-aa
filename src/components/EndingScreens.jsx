@@ -14,7 +14,7 @@ function ReportHeading({ children }) {
 
 export function EndingScreen({ endingId, snapshot, onNewGame, onTitle, onCollection }) {
   const ending = ENDINGS[endingId];
-  const chapterNumber = ["I", "II", "III"][snapshot.chapter - 1] ?? snapshot.chapter;
+  const chapterNumber = ["I", "II", "III", "IV"][snapshot.chapter - 1] ?? snapshot.chapter;
   const stats = [
     ["Operator status", ending.status],
     ["Workstation access", "Revoked"],
@@ -29,6 +29,10 @@ export function EndingScreen({ endingId, snapshot, onNewGame, onTitle, onCollect
     ["Warnings acknowledged", snapshot.warningsAcknowledged.length],
     ["Sealed archive accessed", snapshot.sealedOpened ? "Yes" : "No"],
     ["Null Zone authorized", snapshot.nullZoneAuthorized ? "Yes" : "No"],
+    ...(snapshot.chapter >= 4 ? [
+      ["Null Zone research recovered", `${snapshot.nullZoneRecords.length}/${snapshot.nullZoneRecordTotal}`],
+      ["Null Zone chapter completed", snapshot.nullZoneCompleted ? "Yes" : "No"],
+    ] : []),
     ["Final action", snapshot.trigger],
   ];
 

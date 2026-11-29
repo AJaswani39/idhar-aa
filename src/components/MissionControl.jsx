@@ -1,7 +1,8 @@
+import { NZ_STAGE } from "../engine/nullZoneEngine";
 import { getMissionChapters, OBJECTIVE_STATUS } from "../engine/missionEngine";
 import CosmicMessage from "./CosmicMessage";
 
-const CHAPTER_NUMERALS = ["I", "II", "III"];
+const CHAPTER_NUMERALS = ["I", "II", "III", "IV"];
 const ICONS = {
   [OBJECTIVE_STATUS.LOCKED]: "🔒",
   [OBJECTIVE_STATUS.AVAILABLE]: "○",
@@ -61,15 +62,16 @@ function RestorationReport() {
   );
 }
 
-export default function MissionControl({ session, onRestore }) {
+export default function MissionControl({ session, onRestore, isolated = false }) {
   const chapters = getMissionChapters(session);
   const current = chapters.at(-1);
-  const complete = current.completed === current.total;
+  const complete = current.completed === current.total &&
+    (current.number !== 4 || session.nullZone.stage === NZ_STAGE.COMPLETE);
   const restoration = current.objectives.find(({ id }) => id === "restore");
 
   return (
     <div className="mission-control">
-      <p className="system-label">WORKSTATION RECOVERY PROTOCOL · CRW-001</p>
+      <p className="system-label">{isolated ? "ISOLATION RESEARCH PROTOCOL · NZ-003" : "WORKSTATION RECOVERY PROTOCOL · CRW-001"}</p>
       <h3>CHAPTER {CHAPTER_NUMERALS[current.number - 1]} — {current.title.toUpperCase()}</h3>
       <p>STATUS: {complete ? "COMPLETE" : "IN PROGRESS"}</p>
       <ChapterObjectives chapter={current} />
@@ -83,13 +85,15 @@ export default function MissionControl({ session, onRestore }) {
         <div className="archive-complete">
           <p>NEXT CHAPTER: THE NULL ZONE</p>
           <p>NULL ZONE PROTOCOL: AUTHORIZED</p>
+          <p>Run nullzone --enter in ConeOS Terminal.</p>
         </div>
       )}
+      {current.number === 4 && complete && <p>NEXT CHAPTER: INSTANCE 0</p>}
       {chapters.slice(0, -1).reverse().map((chapter) => (
         <details key={chapter.number} className="mission-chapter-summary">
           <summary>Chapter {CHAPTER_NUMERALS[chapter.number - 1]} — {chapter.title} · Complete</summary>
           <ChapterObjectives chapter={chapter} />
-          {chapter.number === 1 && (current.number !== 2 || session.archiveAccessed) && <RestorationReport />}
+          {!isolated && chapter.number === 1 && (current.number !== 2 || session.archiveAccessed) && <RestorationReport />}
         </details>
       ))}
     </div>

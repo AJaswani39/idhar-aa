@@ -1,3 +1,4 @@
+import { createNullZoneState } from "./nullZoneEngine.js";
 import {
   AUTHORIZATION_STEPS,
   NULL_ZONE_ARCHIVE_ID,
@@ -36,6 +37,7 @@ export const COSMIC_EVENTS = {
   CHAPTER_THREE_UNLOCKED: "chapter-three-unlocked",
   NULL_ZONE_DISCOVERED: "null-zone-discovered",
   NULL_ZONE_AUTHORIZED: "null-zone-authorized",
+  NULL_ZONE_COMPLETED: "null-zone-completed",
 };
 
 export const INTERVENTION_DELAY_MS = 8000;
@@ -44,6 +46,7 @@ export function createCosmicSession() {
   return {
     displeasure: 0,
     story: createStoryState(),
+    nullZone: createNullZoneState(),
     classifiedOpened: [],
     archiveAccessed: false,
     fragments: [],
@@ -220,6 +223,7 @@ function runTerminalCommand(state, { input, now }) {
       nullZoneDiscovered,
       authorized,
       fragments: next.fragments,
+      nullZoneCompleted: next.story.chapter >= 4,
     });
   }
   next.terminal = { ...next.terminal, output: [...terminal.output, `> ${input.trim()}`, reply] };

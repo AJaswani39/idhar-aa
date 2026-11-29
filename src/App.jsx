@@ -1,3 +1,5 @@
+import NullZone from "./components/NullZone";
+import { getNullZoneDelay, NZ_STAGE } from "./engine/nullZoneEngine";
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { playConnectionChime } from "./engine/soundEngine";
 import { createRunState, GAME_PHASES, getSceneDuration, reduceGamePhase } from "./engine/gamePhaseEngine";
@@ -29,6 +31,8 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, discovered, o
   const dispatch = useCallback((action) => advance({ type: "session", action }), []);
   const booting = phase === GAME_PHASES.BOOTING;
   const desktopReady = phase === GAME_PHASES.PLAYING;
+  const isolated = phase === GAME_PHASES.NULL_ZONE;
+  const zoneStage = session.nullZone.stage;
   const { behavior, chimeCount, displeasure, interventionDeadline } = session;
   const bootComplete = visibleCount === bootMessages.length;
   const cosmicState = getCosmicState(displeasure);
@@ -39,11 +43,12 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, discovered, o
   const nextChimeTime = useRef(0);
   const playedChimeCount = useRef(0);
   const playedMessages = useRef(new Set());
+  const zoneChimePlayed = useRef(false);
   const communicationId = desktopReady && interventionDeadline === null && session.authorizationSequence === null
     ? behavior.messages[0]
     : undefined;
 
-  useCosmicNarrative({ session, dispatch, cosmicSilence: pastDeathGate, communicationId });
+  useCosmicNarrative({ session, dispatch, cosmicSilence: pastDeathGate || isolated, communicationId });
 
   const playChime = useCallback(() => {
     if (!audioEnabled.current) return;
@@ -62,16 +67,25 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, discovered, o
   useLayoutEffect(() => {
     if (pastDeathGate) return;
     audioEnabled.current = true;
+    nextChimeTime.current = 0;
     const chimes = activeChimes.current;
     return () => {
       audioEnabled.current = false;
       chimes.forEach((chime) => chime.stop());
       chimes.clear();
     };
-  }, [pastDeathGate]);
+  }, [isolated, pastDeathGate]);
 
   useEffect(() => {
     if (pastDeathGate) return;
+    if (isolated) {
+      playedChimeCount.current = chimeCount;
+      if (zoneStage === NZ_STAGE.CONNECTED && !zoneChimePlayed.current) {
+        zoneChimePlayed.current = true;
+        playChime();
+      }
+      return;
+    }
 
     while (playedChimeCount.current < chimeCount) {
       playedChimeCount.current += 1;
@@ -81,7 +95,7 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, discovered, o
       playedMessages.current.add(communicationId);
       playChime();
     }
-  }, [chimeCount, communicationId, pastDeathGate, playChime]);
+  }, [chimeCount, communicationId, isolated, pastDeathGate, playChime, zoneStage]);
 
   useEffect(() => {
     if (!booting) return;
@@ -101,6 +115,16 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, discovered, o
       clearTimeout(desktopTimer);
     };
   }, [booting, playChime]);
+
+  useEffect(() => {
+    if (!isolated) return;
+    const delay = getNullZoneDelay(zoneStage);
+    if (delay === null) return;
+    const timer = setTimeout(() => {
+      advance({ type: "null-zone", action: { type: "elapsed", stage: zoneStage } });
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [isolated, zoneStage]);
 
   const duration = getSceneDuration(run);
   useEffect(() => {
@@ -133,7 +157,7 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, discovered, o
           Initialize ConeOS
         </button>
         <button onClick={() => setCollectionOpen(true)}>Ending Collection</button>
-        <small>Development Build 0.1.3</small>
+        <small>Development Build 0.2.0</small>
       </main>
     );
   }
@@ -154,18 +178,29 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, discovered, o
     return <CosmicConsequence run={run} onChoose={(choice) => advance({ type: "summon", choice })} />;
   }
 
-  if (desktopReady) {
-  return (
-    <CosmicDesktop
-      session={session}
-      communicationId={communicationId}
-      dispatch={dispatch}
-      performAction={performAction}
-      warning={warning}
-      cosmicState={cosmicState}
-      displeasure={displeasure}
-    />
-  );
+  if (desktopReady || isolated) {
+    return (
+      <>
+        <div hidden={isolated} inert={isolated}>
+          <CosmicDesktop
+            session={session}
+            communicationId={communicationId}
+            dispatch={dispatch}
+            performAction={performAction}
+            warning={warning}
+            cosmicState={cosmicState}
+            displeasure={displeasure}
+          />
+        </div>
+        {isolated && (
+          <NullZone
+            session={session}
+            onAction={(type, id) => advance({ type: "null-zone", action: { type, id } })}
+            onReturn={() => advance({ type: "return-to-coneos" })}
+          />
+        )}
+      </>
+    );
   }
 
   return (

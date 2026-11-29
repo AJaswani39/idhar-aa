@@ -1,3 +1,4 @@
+import { ANOMALIES, canMaintainIsolation, NULL_ZONE_RECORDS, NZ_STAGE, SUBSYSTEMS } from "./nullZoneEngine.js";
 import { CLASSIFIED_DOCUMENTS } from "./archiveEngine.js";
 import { FRAGMENTS } from "./authorizationEngine.js";
 import { COSMIC_EVENTS } from "./cosmicEventEngine.js";
@@ -34,6 +35,7 @@ function chapter(number, title, description, objectives) {
 export function getMissionChapters(session) {
   const { story, terminal, fragments, classifiedOpened, sealedOpened, triggeredEvents } = session;
   const progress = getMissionProgress(story);
+  const zone = session.nullZone;
   const archiveAccessed = session.archiveAccessed || classifiedOpened.length > 0 || sealedOpened;
   const discovered = triggeredEvents.includes(COSMIC_EVENTS.NULL_ZONE_DISCOVERED);
   const authorized = triggeredEvents.includes(COSMIC_EVENTS.NULL_ZONE_AUTHORIZED);
@@ -70,6 +72,28 @@ export function getMissionChapters(session) {
         "Use nullzone --fragments to review your findings, then submit them with nullzone --authorize [code]."),
       objective("prepare", "Prepare to enter the Null Zone", authorized ? COMPLETED : LOCKED,
         "Authorization prepares the protocol for deployment."),
+    ]),
+    chapter(4, "The Null Zone", "Run the NZ-003 isolation protocol and account for any unexpected diagnostic findings.", [
+      objective("initialize-zone", "Initialize the isolation environment", zone.initialized ? COMPLETED : AVAILABLE,
+        "Initialize NZ-003 in Diagnostics."),
+      objective("verify-isolation", "Verify network isolation", zone.networkVerified ? COMPLETED : zone.initialized ? AVAILABLE : LOCKED,
+        "Run Verify network isolation in Diagnostics."),
+      objective("scan-instance", "Perform an Instance 0 detection scan", zone.instanceScanned ? COMPLETED : zone.networkVerified ? AVAILABLE : LOCKED,
+        "Run the Instance 0 detection scan in Diagnostics."),
+      collection("zone-records", "Recover Null Zone research records", zone.recoveredRecords.length, NULL_ZONE_RECORDS.length,
+        "Open all three records in Research Archives.", zone.instanceScanned),
+      collection("maintenance", "Complete isolation maintenance", zone.calibratedSubsystems.length, SUBSYSTEMS.length,
+        "Inspect and calibrate each subsystem in Isolation Control.", canMaintainIsolation(zone)),
+      objective("anomaly", "Investigate the unexpected connection anomaly",
+        zone.investigated.includes(ANOMALIES.PRIVILEGES) ? COMPLETED : zone.stage === NZ_STAGE.PHANTOM ? AVAILABLE :
+          zone.investigated.length > 0 ? IN_PROGRESS : LOCKED,
+        zone.stage === NZ_STAGE.TIMESTAMP ? "Check the modified record in Research Archives." :
+          zone.stage === NZ_STAGE.PRIVILEGES ? "Run the administrative discrepancy scan in Diagnostics." :
+            "Review the phantom connection in Diagnostics."),
+      objective("endpoint", "Determine the unidentified connection endpoint",
+        zone.investigated.includes(ANOMALIES.ENDPOINT) ? COMPLETED : zone.stage === NZ_STAGE.LOCATING ? IN_PROGRESS :
+          zone.stage === NZ_STAGE.ENDPOINT ? AVAILABLE : LOCKED,
+        "Trace the connection endpoint in Diagnostics."),
     ]),
   ].slice(0, story.chapter);
 }

@@ -1,3 +1,4 @@
+import { NULL_ZONE_RECORDS, NZ_STAGE, reduceNullZone } from "./nullZoneEngine.js";
 import { CLASSIFIED_DOCUMENTS, SEALED_DOCUMENT } from "./archiveEngine.js";
 import { COSMIC_ACTIONS, COSMIC_STATES, getCosmicState } from "./cosmicEngine.js";
 import { COSMIC_EVENTS, createCosmicSession, reduceCosmicSession } from "./cosmicEventEngine.js";
@@ -10,6 +11,7 @@ export const GAME_PHASES = {
   TITLE: "TITLE",
   BOOTING: "BOOTING",
   PLAYING: "PLAYING",
+  NULL_ZONE: "NULL_ZONE",
   COSMIC_SILENCE: "COSMIC_SILENCE",
   COSMIC_VENGEANCE: "COSMIC_VENGEANCE",
   SUMMONING: "SUMMONING",
@@ -54,6 +56,9 @@ function captureSnapshot(session, action) {
     objectivesRequired: mission.total,
     ordinaryDocuments: Object.freeze([...story.recoveredDocuments]),
     classifiedDocuments: Object.freeze([...session.classifiedOpened]),
+    nullZoneRecords: Object.freeze([...session.nullZone.recoveredRecords]),
+    nullZoneRecordTotal: NULL_ZONE_RECORDS.length,
+    nullZoneCompleted: session.nullZone.stage === NZ_STAGE.COMPLETE,
     researchTotal: DOCUMENTS.length + CLASSIFIED_DOCUMENTS.length,
     terminationAttempts: behavior.terminationAttempts,
     disconnectionAttempts: behavior.disconnectionAttempts,
@@ -86,9 +91,34 @@ export function reduceGamePhase(run, action) {
       if (run.phase !== PHASE.BOOTING && run.phase !== PHASE.PLAYING) return run;
       const session = reduceCosmicSession(run.session, action.action);
       if (session === run.session) return run;
-      if (getCosmicState(session.displeasure) !== COSMIC_STATES.COSMIC_SILENCE) return { ...run, session };
-      return { ...run, session, phase: PHASE.COSMIC_SILENCE, snapshot: captureSnapshot(session, action.action) };
+      if (getCosmicState(session.displeasure) === COSMIC_STATES.COSMIC_SILENCE) {
+        return { ...run, session, phase: PHASE.COSMIC_SILENCE, snapshot: captureSnapshot(session, action.action) };
+      }
+
+      if (run.phase === PHASE.PLAYING && canEnterNullZone(session, action.action)) {
+        return { ...run, phase: PHASE.NULL_ZONE, session: isolateWorkstation(session) };
+      }
+      return { ...run, session };
     }
+    case "null-zone": {
+      if (run.phase !== PHASE.NULL_ZONE) return run;
+      const nullZone = reduceNullZone(run.session.nullZone, action.action);
+      return nullZone === run.session.nullZone ? run : { ...run, session: { ...run.session, nullZone } };
+    }
+    case "return-to-coneos":
+      if (run.phase !== PHASE.NULL_ZONE || run.session.nullZone.stage !== NZ_STAGE.COMPLETE) return run;
+      return {
+        ...run,
+        phase: PHASE.PLAYING,
+        session: {
+          ...run.session,
+          triggeredEvents: [...run.session.triggeredEvents, COSMIC_EVENTS.NULL_ZONE_COMPLETED],
+          terminal: {
+            ...run.session.terminal,
+            output: [...run.session.terminal.output, "[ OK ] NZ-003 FIELD SESSION COMPLETE — WORKSTATION ACCESS RESTORED"],
+          },
+        },
+      };
     case "summon":
       if (run.phase !== PHASE.SUMMONING || !Object.values(SUMMONING_CHOICES).includes(action.choice)) return run;
       return {
@@ -118,4 +148,23 @@ function advanceScene(run) {
         : { ...run, phase: PHASE.ENDING };
     default: return run;
   }
+}
+
+function canEnterNullZone(session, action) {
+  if (session.story.chapter !== 3 || action.type !== "terminal-command" ||
+      parseTerminalCommand(action.input) !== "nullzone --enter" ||
+      !session.triggeredEvents.includes(COSMIC_EVENTS.NULL_ZONE_AUTHORIZED)) return false;
+  const chapter = getMissionChapters(session).at(-1);
+  return chapter.completed === chapter.total;
+}
+
+function isolateWorkstation(session) {
+  return {
+    ...session,
+    story: { ...session.story, chapter: 4 },
+    interventionDeadline: null,
+    authorizationSequence: null,
+    terminal: { ...session.terminal, reconnectDeadline: null },
+    behavior: { ...session.behavior, messages: [] },
+  };
 }
