@@ -2,12 +2,14 @@ import NullZone from "./components/NullZone";
 import { getNullZoneDelay, NZ_STAGE } from "./engine/nullZoneEngine";
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { DREAD_SCENES } from "./engine/dreadEngine";
-import { createCosmicAudioPlayer } from "./engine/soundEngine";
-import { createRunState, GAME_PHASES, getSceneDuration, reduceGamePhase } from "./engine/gamePhaseEngine";
+import { AUDIO_CONTEXT } from "./engine/cosmicHarmonicRegistry";
+import { selectGameplayCue } from "./engine/harmonicNarrative";
+import AudioControls from "./components/AudioControls";
+import { createCosmicAudioPlayer, playCosmicCue } from "./engine/soundEngine";
+import { createRunState, GAME_PHASES, getRunAudioContext, getSceneDuration, reduceGamePhase } from "./engine/gamePhaseEngine";
 import { discoverEnding, readEndings, saveEndings } from "./engine/endingCollection";
 import CosmicConsequence from "./components/CosmicConsequence";
 import { EndingCollection, EndingScreen } from "./components/EndingScreens";
-import { BEHAVIOR_MESSAGES } from "./engine/behaviorEngine";
 import useCosmicNarrative from "./useCosmicNarrative";
 import "./App.css";
 import CosmicMessage from "./components/CosmicMessage";
@@ -24,7 +26,7 @@ const bootMessages = [
   "mummyjaan.exe instance connected."
 ];
 
-function GameRun({ startImmediately, audioContextRef, enableAudio, discovered, onDiscover, onNewGame, onTitle }) {
+function GameRun({ startImmediately, audioContextRef, enableAudio, mix, audioControls, discovered, onDiscover, onNewGame, onTitle }) {
   const [run, advance] = useReducer(reduceGamePhase, startImmediately, createRunState);
   const [visibleCount, setVisibleCount] = useState(1);
   const [collectionOpen, setCollectionOpen] = useState(false);
@@ -40,12 +42,9 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, discovered, o
   const cosmicState = getCosmicState(displeasure);
   const pastDeathGate = snapshot !== null;
   const warning = COSMIC_WARNINGS[cosmicState];
-  const audioEnabled = useRef(false);
+  const audioMode = getRunAudioContext(run);
   const [audioPlayer] = useState(createCosmicAudioPlayer);
   const playedChimeCount = useRef(0);
-  const playedMessages = useRef(new Set());
-  const zoneChimePlayed = useRef(false);
-  const rendererSoundPlayed = useRef(false);
   const focusBeforeDread = useRef(null);
   const dreadOverlay = useRef(null);
   const majorEvent = session.authorizationSequence !== null || session.interventionDeadline !== null;
@@ -56,9 +55,16 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, discovered, o
 
   useCosmicNarrative({ session, dispatch, cosmicSilence: pastDeathGate || uiSuspended, communicationId });
 
-  const playChime = useCallback((signature = "NORMAL_CONNECTION") => {
-    if (audioEnabled.current) audioPlayer.play(audioContextRef.current, signature);
+  const playCue = useCallback((signature, event) => {
+    playCosmicCue(audioPlayer, audioContextRef.current, signature, event);
   }, [audioContextRef, audioPlayer]);
+
+  useLayoutEffect(() => () => audioPlayer.dispose(), [audioPlayer]);
+
+  useLayoutEffect(() => {
+    audioPlayer.setMode(audioMode);
+    audioPlayer.setMix(mix.volume, mix.muted);
+  }, [audioMode, audioPlayer, mix.muted, mix.volume]);
 
   useLayoutEffect(() => {
     if (dreadActive) {
@@ -74,45 +80,30 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, discovered, o
     dispatch({ type: "post-isolation-investigate" });
   }, [dispatch]);
 
-  useLayoutEffect(() => {
-    audioEnabled.current = !pastDeathGate && !majorEvent && !dreadActive;
-    if (dreadActive && dreadScene === "renderer") audioEnabled.current = true;
-    return () => {
-      audioEnabled.current = false;
-      audioPlayer.cancel();
-    };
-  }, [audioPlayer, dreadActive, isolated, majorEvent, pastDeathGate, dreadScene]);
+  const gameplayCue = desktopReady ? selectGameplayCue(session, communicationId) : null;
+  const cueId = gameplayCue?.id;
+  const cueEvent = gameplayCue?.event;
 
   useEffect(() => {
-    if (pastDeathGate || majorEvent) return;
-    if (dreadActive) {
-      playedChimeCount.current = chimeCount;
-      if (dreadScene === "renderer" && !rendererSoundPlayed.current) {
-        rendererSoundPlayed.current = true;
-        playChime("ANOMALOUS_CONNECTION");
-      }
-      return;
+    if (audioMode === AUDIO_CONTEXT.PRELUDE) {
+      playCue("VOID_PRELUDE");
+    } else if (audioMode === AUDIO_CONTEXT.RENDERER) {
+      playCue("ANOMALOUS_CONNECTION");
+    } else if (audioMode === AUDIO_CONTEXT.MANIFESTATION && zoneStage === NZ_STAGE.CONNECTED) {
+      playCue("MANIFESTATION");
     }
-    if (isolated) {
+
+    if (audioMode !== AUDIO_CONTEXT.GAMEPLAY) {
       playedChimeCount.current = chimeCount;
-      if (zoneStage === NZ_STAGE.CONNECTED && !zoneChimePlayed.current) {
-        zoneChimePlayed.current = true;
-        playChime("MANIFESTATION");
-      }
       return;
     }
 
     while (playedChimeCount.current < chimeCount) {
       playedChimeCount.current += 1;
-      playChime();
+      playCue("NORMAL_CONNECTION", `connection-${playedChimeCount.current}`);
     }
-    const message = BEHAVIOR_MESSAGES[communicationId];
-    const signature = message?.audio ?? (message?.chime ? "NORMAL_CONNECTION" : null);
-    if (signature && !playedMessages.current.has(communicationId)) {
-      playedMessages.current.add(communicationId);
-      playChime(signature);
-    }
-  }, [chimeCount, communicationId, dreadActive, isolated, majorEvent, pastDeathGate, playChime, dreadScene, zoneStage]);
+    if (cueId) playCue(cueId, cueEvent);
+  }, [audioMode, chimeCount, cueEvent, cueId, playCue, zoneStage]);
 
   useEffect(() => {
     if (!booting) return;
@@ -120,7 +111,7 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, discovered, o
     const timers = bootMessages.slice(1).map((_, index) =>
       setTimeout(() => {
         setVisibleCount(index + 2);
-        if (index + 2 === bootMessages.length) playChime();
+        if (index + 2 === bootMessages.length) playCue("NORMAL_CONNECTION", "boot-connection");
       }, (index + 1) * 1000)
     );
     const desktopTimer = setTimeout(() => {
@@ -131,7 +122,7 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, discovered, o
       timers.forEach((timer) => clearTimeout(timer));
       clearTimeout(desktopTimer);
     };
-  }, [booting, playChime]);
+  }, [booting, playCue]);
 
   useEffect(() => {
     if (!isolated) return;
@@ -174,7 +165,8 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, discovered, o
           Initialize ConeOS
         </button>
         <button onClick={() => setCollectionOpen(true)}>Ending Collection</button>
-        <small>Development Build 0.2.1</small>
+        {audioControls}
+        <small>Development Build 0.2.2</small>
       </main>
     );
   }
@@ -202,6 +194,7 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, discovered, o
         <div hidden={uiSuspended} inert={uiSuspended}>
           <CosmicDesktop
             session={session}
+            audioControls={audioControls}
             anticipationEnabled={desktopReady && !majorEvent}
             onPostIsolationInvestigate={investigateAfterIsolation}
             communicationId={communicationId}
@@ -223,6 +216,7 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, discovered, o
         {isolated && (
           <NullZone
             session={session}
+            audioControls={audioControls}
             onAction={(type, id) => advance({ type: "null-zone", action: { type, id } })}
             onReturn={() => advance({ type: "return-to-coneos" })}
           />
@@ -251,6 +245,7 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, discovered, o
       ))}
 
       <span className="cursor">█</span>
+      {audioControls}
 
       {bootComplete && (
         <section className="task-manager">
@@ -294,6 +289,7 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, discovered, o
 
 export default function App() {
   const [run, setRun] = useState({ id: 0, startImmediately: false });
+  const [mix, setMix] = useState({ volume: 1, muted: false });
   const [discovered, setDiscovered] = useState(() => readEndings());
   const audioContextRef = useRef(null);
 
@@ -330,6 +326,8 @@ export default function App() {
       startImmediately={run.startImmediately}
       audioContextRef={audioContextRef}
       enableAudio={enableAudio}
+      mix={mix}
+      audioControls={<AudioControls mix={mix} onChange={setMix} />}
       discovered={discovered}
       onDiscover={onDiscover}
       onNewGame={() => startFresh(true)}

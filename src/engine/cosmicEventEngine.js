@@ -146,6 +146,7 @@ function applySessionAction(state, action) {
         ...state,
         interventionDeadline: null,
         sealedCorrupted: true,
+        behavior: queueBehaviorMessage(state.behavior, "sealed-directive"),
         selectedArchiveId: state.selectedArchiveId === SEALED_DOCUMENT.id
           ? null
           : state.selectedArchiveId,

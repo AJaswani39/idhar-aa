@@ -1,3 +1,4 @@
+import { AUDIO_CONTEXT, COSMIC_HARMONICS } from "./cosmicHarmonicRegistry.js";
 import { DREAD_EVENTS, DREAD_SCENES, getDreadScene } from "./dreadEngine.js";
 import { NULL_ZONE_RECORDS, NZ_STAGE, reduceNullZone } from "./nullZoneEngine.js";
 import { CLASSIFIED_DOCUMENTS, SEALED_DOCUMENT } from "./archiveEngine.js";
@@ -17,6 +18,7 @@ export const GAME_PHASES = {
   COSMIC_SILENCE: "COSMIC_SILENCE",
   COSMIC_VENGEANCE: "COSMIC_VENGEANCE",
   SUMMONING: "SUMMONING",
+  DEEP_BLACK_PRELUDE: "DEEP_BLACK_PRELUDE",
   DEEP_BLACK_SILENCE: "DEEP_BLACK_SILENCE",
   CONSEQUENCE: "CONSEQUENCE",
   ENDING: "ENDING",
@@ -73,11 +75,30 @@ function captureSnapshot(session, action) {
   });
 }
 
+export function getRunAudioContext(run) {
+  switch (run.phase) {
+    case PHASE.BOOTING:
+    case PHASE.PLAYING:
+      return run.session.authorizationSequence || run.session.interventionDeadline !== null
+        ? AUDIO_CONTEXT.SILENT : AUDIO_CONTEXT.GAMEPLAY;
+    case PHASE.DREAD:
+      return run.dreadScene === "renderer" ? AUDIO_CONTEXT.RENDERER : AUDIO_CONTEXT.SILENT;
+    case PHASE.NULL_ZONE:
+      return run.session.nullZone.stage === NZ_STAGE.CONNECTED || run.session.nullZone.stage === NZ_STAGE.MESSAGE
+        ? AUDIO_CONTEXT.MANIFESTATION : AUDIO_CONTEXT.SILENT;
+    case PHASE.DEEP_BLACK_PRELUDE:
+      return AUDIO_CONTEXT.PRELUDE;
+    default:
+      return AUDIO_CONTEXT.SILENT;
+  }
+}
+
 export function getSceneDuration(run) {
   switch (run.phase) {
     case PHASE.DREAD: return DREAD_SCENES[run.dreadScene][run.scene].duration;
     case PHASE.COSMIC_SILENCE: return 5000;
     case PHASE.COSMIC_VENGEANCE: return 6000;
+    case PHASE.DEEP_BLACK_PRELUDE: return COSMIC_HARMONICS.VOID_PRELUDE.duration * 1000 + 250;
     case PHASE.DEEP_BLACK_SILENCE: return run.scene === -1 ? 5000 : 6000;
     case PHASE.CONSEQUENCE:
       return run.scene === -1 ? 650 : ENDINGS[run.endingId].steps[run.scene].duration;
@@ -137,7 +158,7 @@ export function reduceGamePhase(run, action) {
       if (run.phase !== PHASE.SUMMONING || !Object.values(SUMMONING_CHOICES).includes(action.choice)) return run;
       return {
         ...run,
-        phase: action.choice === SUMMONING_CHOICES.STAY_SEATED ? PHASE.DEEP_BLACK_SILENCE : PHASE.CONSEQUENCE,
+        phase: action.choice === SUMMONING_CHOICES.STAY_SEATED ? PHASE.DEEP_BLACK_PRELUDE : PHASE.CONSEQUENCE,
         scene: -1,
         endingId: selectEnding(run.snapshot, action.choice),
       };
@@ -157,6 +178,7 @@ function advanceScene(run) {
         : { ...run, phase: PHASE.PLAYING, dreadScene: null, scene: 0 };
     case PHASE.COSMIC_SILENCE: return { ...run, phase: PHASE.COSMIC_VENGEANCE };
     case PHASE.COSMIC_VENGEANCE: return { ...run, phase: PHASE.SUMMONING };
+    case PHASE.DEEP_BLACK_PRELUDE: return { ...run, phase: PHASE.DEEP_BLACK_SILENCE };
     case PHASE.DEEP_BLACK_SILENCE:
       return run.scene === -1
         ? { ...run, scene: 0 }

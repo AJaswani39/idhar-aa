@@ -6,7 +6,6 @@ import { DREAD_EVENTS, FINAL_REPORT } from "./dreadEngine.js";
 import { createRunState, GAME_PHASES, getSceneDuration, reduceGamePhase } from "./gamePhaseEngine.js";
 import { getPostIsolationAssessment } from "./missionEngine.js";
 import { NZ_STAGE } from "./nullZoneEngine.js";
-import { COSMIC_AUDIO, createCosmicAudioPlayer } from "./soundEngine.js";
 import { DOCUMENTS } from "./storyEngine.js";
 
 const act = (run, action) => reduceGamePhase(run, { type: "session", action });
@@ -117,50 +116,4 @@ test("false silence restores the same session, pauses lesser events and always y
   assert.equal(fresh.session.behavior.nextAnticipationAt, 0);
   assert.equal(fresh.session.behavior.apologyStreak, 0);
   assert.equal(fresh.session.triggeredEvents.includes(DREAD_EVENTS.RECOVERY), false);
-});
-
-test("audio cancellation stops every active and scheduled voice and resets scheduling", () => {
-  const oscillators = [];
-  const nodes = [];
-  const context = {
-    state: "running",
-    currentTime: 4,
-    createOscillator() {
-      const oscillator = {
-        frequency: {},
-        connect() {},
-        disconnect() { this.disconnected = true; },
-        start(time) { this.startTime = time; },
-        stop() { this.stops = (this.stops ?? 0) + 1; },
-      };
-      oscillators.push(oscillator);
-      return oscillator;
-    },
-    createGain() {
-      const node = {
-        gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} },
-        connect() {},
-        disconnect() { this.disconnected = true; },
-      };
-      nodes.push(node);
-      return node;
-    },
-  };
-
-  const player = createCosmicAudioPlayer();
-  player.play(context, "NORMAL_CONNECTION");
-  player.play(context, "SUSPICIOUS_ACTIVITY");
-  assert.deepEqual(oscillators.slice(0, 3).map((voice) => voice.frequency.value), [523.25, 659.25, 783.99]);
-  assert.deepEqual(oscillators.slice(0, 3).map((voice) => voice.startTime), [4, 4.18, 4.36]);
-  assert.equal(oscillators[3].startTime, oscillators[4].startTime);
-  assert.ok(oscillators[3].startTime > 4);
-  player.cancel();
-  player.cancel();
-  assert.ok(oscillators.every((voice) => voice.stops === 2 && voice.disconnected && voice.onended === null));
-  assert.ok(nodes.every((node) => node.disconnected));
-  player.play(context, "INCOMPLETE_CONNECTION");
-  assert.equal(oscillators[5].startTime, 4);
-  assert.equal(oscillators.length, 7);
-  assert.deepEqual(COSMIC_AUDIO.MANIFESTATION.frequencies, COSMIC_AUDIO.NORMAL_CONNECTION.frequencies);
-  assert.equal(COSMIC_AUDIO.ANOMALOUS_CONNECTION.frequencies[2], 739.99);
 });

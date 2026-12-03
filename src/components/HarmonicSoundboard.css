@@ -1,0 +1,72 @@
+.harmonic-soundboard {
+  min-height: 100vh;
+  padding: clamp(1rem, 5vw, 3.5rem);
+  color: #c4ced1;
+  background: #0a1012;
+}
+
+.harmonic-soundboard > * {
+  max-width: 58rem;
+  margin-inline: auto;
+}
+
+.harmonic-soundboard h1 {
+  color: #e5eeeb;
+  font-size: clamp(1.5rem, 4vw, 2.5rem);
+  font-weight: 500;
+}
+
+.harmonic-soundboard a {
+  color: #87cca5;
+}
+
+.soundboard-panel {
+  padding: clamp(1rem, 4vw, 2rem);
+  border: 1px solid #415257;
+  background: #11191b;
+}
+
+.soundboard-panel select,
+.soundboard-panel button {
+  padding: 0.6rem;
+  background: #1a272a;
+  color: #e3eceb;
+  border: 1px solid #586a6d;
+  font: inherit;
+}
+
+.soundboard-panel :focus-visible {
+  outline: 2px solid #8ad8ac;
+  outline-offset: 3px;
+}
+
+.soundboard-entry,
+.soundboard-settings label {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.soundboard-details,
+.soundboard-settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 1rem;
+  margin-block: 1.5rem;
+}
+
+.soundboard-details dt {
+  color: #8eb2ac;
+}
+
+.soundboard-details dd {
+  margin: 0.4rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.soundboard-play {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}

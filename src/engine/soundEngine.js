@@ -1,84 +1,178 @@
-const CONNECTION = [523.25, 659.25, 783.99];
+import { ARTICULATIONS, AUDIO_CONTEXT, COSMIC_HARMONICS, COSMIC_SOURCE } from "./cosmicHarmonicRegistry.js";
 
-export const COSMIC_AUDIO = {
-  NORMAL_CONNECTION: { frequencies: CONNECTION },
-  INCOMPLETE_CONNECTION: { frequencies: CONNECTION.slice(0, 2), volume: 0.05 },
-  ANOMALOUS_CONNECTION: { frequencies: [523.25, 659.25, 739.99], volume: 0.035 },
-  SUSPICIOUS_ACTIVITY: { frequencies: [246.94, 261.63], volume: 0.012, interval: 0, attack: 0.35, duration: 2.5 },
-  MANIFESTATION: { frequencies: CONNECTION },
-};
+export function midiToFrequency(note) {
+  return 440 * 2 ** ((note - 69) / 12);
+}
 
-function playSignature(audioContext, signature, earliestStart, onEnd) {
-  if (!audioContext || audioContext.state !== "running") return;
+export function getHarmonicPlan(entry, options = {}) {
+  const { semitones = 0, octave = 0, articulation, voicing = "canonical" } = options;
+  if (entry.sequence) {
+    let offset = 0;
+    return entry.sequence.flatMap((id) => {
+      const part = COSMIC_HARMONICS[id];
+      const cues = getHarmonicPlan(part, options).map((cue) => ({ ...cue, offset: cue.offset + offset }));
+      offset += part.duration;
+      return cues;
+    });
+  }
 
-  const now = Math.max(audioContext.currentTime, earliestStart);
-
-  const { frequencies, volume = 0.08, interval = 0.18, attack = 0.03, duration = 1.3 } = signature;
-
-  let remaining = frequencies.length;
-  const voices = frequencies.map((frequency, index) => {
-    const oscillator = audioContext.createOscillator();
-    const gain = audioContext.createGain();
-
-    const startTime = now + index * interval;
-
-    oscillator.type = "sine";
-    oscillator.frequency.value = frequency;
-
-    gain.gain.setValueAtTime(0, startTime);
-    gain.gain.linearRampToValueAtTime(volume, startTime + attack);
-    gain.gain.exponentialRampToValueAtTime(
-      0.001,
-      startTime + duration - 0.1
-    );
-
-    oscillator.connect(gain);
-    gain.connect(audioContext.destination);
-
-    oscillator.start(startTime);
-    oscillator.stop(startTime + duration);
-
-    oscillator.onended = () => {
-      oscillator.onended = null;
-      oscillator.disconnect();
-      gain.disconnect();
-      if (--remaining === 0) onEnd?.();
+  const envelope = ARTICULATIONS[articulation] ?? entry;
+  return entry.midiGroups.map((group, index) => {
+    // Closed position folds that group into the octave above its lowest voice.
+    const notes = voicing === "closed"
+      ? group.map((note) => group[0] + ((note - group[0]) % 12 + 12) % 12)
+      : group;
+    const midi = [...new Set(notes)].map((note) => note + semitones + 12 * octave);
+    const shift = semitones + 12 * octave;
+    const frequencies = entry.referenceFrequencies && voicing !== "closed"
+      ? midi.map((_, voice) => entry.referenceFrequencies[entry.midiGroups.length === 1 ? voice : index] * 2 ** (shift / 12))
+      : midi.map(midiToFrequency);
+    const attack = Math.min(envelope.attack * (entry.crescendo ? 1.6 - index * 0.26 : 1), entry.duration * 0.45);
+    return {
+      midi,
+      frequencies,
+      offset: index * entry.spacing,
+      duration: entry.duration,
+      attack,
+      release: Math.min(envelope.release, entry.duration - attack),
+      peak: entry.peak * (entry.crescendo ? 0.55 + 0.15 * index : 1),
+      partials: entry.partials ?? [[1, 1]],
+      legacy: entry.timing === "legacy" && !articulation,
     };
-
-    return { oscillator, gain };
   });
+}
+
+function scheduleVoice(context, bus, cue, frequency, weight, start, onEnd) {
+  const oscillator = context.createOscillator();
+  const gain = context.createGain();
+  const end = start + cue.duration;
+  const peak = cue.peak * weight / cue.frequencies.length;
+  const attackEnd = start + cue.attack;
+  oscillator.type = "sine";
+  oscillator.frequency.value = frequency;
+
+  gain.gain.setValueAtTime(0, start);
+  gain.gain.linearRampToValueAtTime(peak, attackEnd);
+  if (cue.legacy) {
+    gain.gain.exponentialRampToValueAtTime(0.001, end - 0.1);
+  } else {
+    gain.gain.setValueAtTime(peak, Math.max(attackEnd, end - cue.release));
+    gain.gain.exponentialRampToValueAtTime(0.00001, end);
+  }
+
+  oscillator.connect(gain);
+  gain.connect(bus);
+  oscillator.onended = () => {
+    oscillator.onended = null;
+    oscillator.disconnect();
+    gain.disconnect();
+    onEnd();
+  };
+  oscillator.start(start);
+  oscillator.stop(end);
+
+  return () => {
+    if (!oscillator.onended) return;
+    oscillator.onended = null;
+    gain.disconnect();
+    oscillator.disconnect();
+    oscillator.stop();
+  };
+}
+
+export function createCosmicAudioPlayer({ preview = false } = {}) {
+  const active = new Set();
+  const emitted = new Set();
+  let mode = AUDIO_CONTEXT.SILENT;
+  let nextStart = 0;
+  let nextHarmonic = 0;
+  let volume = 1;
+  let muted = false;
+  let bus;
+  let busContext;
+
+  function cancel() {
+    for (const sound of active) sound.stops.forEach((stop) => stop());
+    active.clear();
+    nextStart = 0;
+  }
+
+  function updateGain() {
+    if (bus) bus.gain.setValueAtTime(muted ? 0 : volume, busContext.currentTime);
+  }
 
   return {
-    endTime: now + (frequencies.length - 1) * interval + duration,
-    stop() {
-      voices.forEach(({ oscillator, gain }) => {
-        if (!oscillator.onended) return;
-        oscillator.onended = null;
-        gain.disconnect();
-        oscillator.disconnect();
-        oscillator.stop();
-      });
+    setMode(next) {
+      if (mode === next) return;
+      cancel();
+      mode = next;
+    },
+    setMix(level, isMuted) {
+      volume = Math.max(0, Math.min(1, level));
+      if (isMuted && !muted) cancel();
+      muted = isMuted;
+      updateGain();
+    },
+    play(context, id, options = {}) {
+      const entry = COSMIC_HARMONICS[id];
+      if (!entry || context?.state !== "running") return false;
+
+      if (!preview) {
+        if (!entry.contexts.includes(mode) || entry.source !== options.source) return false;
+        const key = entry.repetition === "once-per-run" ? id : options.event;
+        if (key && emitted.has(key)) return false;
+        if (key) emitted.add(key);
+        if (muted) return false;
+        if (entry.priority < 3 && entry.cooldown && context.currentTime < nextHarmonic) return false;
+        if ([...active].some((sound) => sound.priority > entry.priority)) return false;
+        if ([...active].some((sound) => sound.priority < entry.priority)) cancel();
+      } else {
+        cancel();
+      }
+
+      if (busContext !== context) {
+        cancel();
+        bus?.disconnect();
+        busContext = context;
+        bus = context.createGain();
+        bus.connect(context.destination);
+        updateGain();
+      }
+
+      const tunable = mode !== AUDIO_CONTEXT.PRELUDE;
+      const cues = getHarmonicPlan(entry, preview ? options : tunable
+        ? { semitones: options.semitones, octave: options.octave }
+        : {});
+      const start = Math.max(context.currentTime, nextStart);
+      let remaining = cues.reduce((count, cue) => count + cue.frequencies.length * cue.partials.length, 0);
+      const sound = { priority: entry.priority, stops: [] };
+      for (const cue of cues) {
+        for (const frequency of cue.frequencies) {
+          for (const [multiple, weight] of cue.partials) {
+            sound.stops.push(scheduleVoice(context, bus, cue, frequency * multiple, weight, start + cue.offset, () => {
+              if (--remaining === 0) active.delete(sound);
+            }));
+          }
+        }
+      }
+      active.add(sound);
+      nextStart = start + Math.max(...cues.map((cue) => cue.offset + cue.duration));
+      if (entry.cooldown) nextHarmonic = nextStart + entry.cooldown / 1000;
+      return true;
+    },
+    cancel,
+    dispose() {
+      cancel();
+      bus?.disconnect();
+      bus = undefined;
+      busContext = undefined;
     },
   };
 }
 
-export function createCosmicAudioPlayer() {
-  const active = new Set();
-  let nextStart = 0;
-
-  return {
-    play(context, id) {
-      const signature = COSMIC_AUDIO[id];
-      if (!signature) return;
-      const sound = playSignature(context, signature, nextStart, () => active.delete(sound));
-      if (!sound) return;
-      active.add(sound);
-      nextStart = sound.endTime;
-    },
-    cancel() {
-      for (const sound of active) sound.stop();
-      active.clear();
-      nextStart = 0;
-    },
-  };
+export function playCosmicCue(player, context, id, event = id) {
+  return player.play(context, id, {
+    event,
+    source: COSMIC_HARMONICS[id]?.source ?? COSMIC_SOURCE,
+  });
 }

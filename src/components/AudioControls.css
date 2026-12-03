@@ -1,0 +1,27 @@
+.audio-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  color: #a5b5b8;
+  font: 0.75rem/1.4 "Courier New", monospace;
+}
+
+.audio-controls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.audio-controls input[type="range"] {
+  width: 5.5rem;
+}
+
+.audio-controls input {
+  accent-color: #66bb88;
+}
+
+.title-screen .audio-controls,
+.boot-screen .audio-controls {
+  margin-block: 1.5rem;
+}

@@ -40,6 +40,9 @@ function finishEnding(gate, id, choice = SUMMONING_CHOICES.COME_HERE) {
   assert.equal(run.endingId, id);
   assert.equal(reduceGamePhase(run, response), run);
   if (choice === SUMMONING_CHOICES.STAY_SEATED) {
+    assert.equal(run.phase, GAME_PHASES.DEEP_BLACK_PRELUDE);
+    assert.equal(getSceneDuration(run), 4500);
+    run = complete(run);
     assert.equal(run.phase, GAME_PHASES.DEEP_BLACK_SILENCE);
     assert.equal(getSceneDuration(run), 5000);
     run = complete(run);

@@ -52,10 +52,12 @@ export const COSMIC_WARNINGS = {
   EXASPERATED: {
     register: "exasperation",
     message: "bas karo.",
+    audio: "TRITONE_QUIET",
   },
   COSMIC_CAPS_LOCK: {
     register: "cosmic-caps",
     message: "BETU. BAS.",
+    audio: "ASCENDING_TRITONES",
   },
 };
 

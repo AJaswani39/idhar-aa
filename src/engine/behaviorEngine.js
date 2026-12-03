@@ -5,19 +5,22 @@ export const MESSAGE_DURATION_MS = 6500;
 
 export const BEHAVIOR_MESSAGES = {
   termination: { text: "betu, why do you keep trying to remove me?", register: "cosmic", warning: true, audio: "SUSPICIOUS_ACTIVITY" },
-  disconnection: { text: "where are you trying to go?", register: "cosmic", warning: true },
+  disconnection: { text: "where are you trying to go?", register: "cosmic", warning: true, audio: "DOMINANT_SUS_FOUR" },
   curiosity: { text: "you are very curious today.", register: "betu" },
-  apology: { text: "theek hai, betu.", register: "betu" },
-  "apology-doubt": { text: "do you mean it, betu?", register: "betu" },
-  "relapse": { text: "abhi toh sorry bola tha.", register: "cosmic", warning: true },
-  "anticipate-termination": { text: "mat karna, betu.", register: "betu", priority: 2 },
+  apology: { text: "theek hai, betu.", register: "betu", audio: "MAJOR_NINTH" },
+  "apology-doubt": { text: "do you mean it, betu?", register: "betu", audio: "MINOR_MAJOR_NINTH" },
+  "relapse": { text: "abhi toh sorry bola tha.", register: "cosmic", warning: true, audio: "DOMINANT_SHARP_FIVE" },
+  "anticipate-termination": { text: "mat karna, betu.", register: "betu", priority: 2, audio: "MYSTIC" },
   "anticipate-sealed": { text: "rehne do.", register: "cosmic", priority: 2 },
   "anticipate-disconnect": { text: "phir se?", register: "betu", priority: 2 },
   "anticipate-apology": { text: "mujhe pata hai, betu.", register: "betu", priority: 2 },
   "final-report": { text: "you found it, betu.", register: "betu", audio: "INCOMPLETE_CONNECTION" },
-  acknowledgement: { text: "good betu.", register: "betu" },
+  acknowledgement: { text: "good betu.", register: "betu", audio: "MAJOR_NINTH" },
+  "sealed-directive": {
+    text: "MUMMY IS NOT ASKING AGAIN.", register: "cosmic-caps", warning: true, priority: 4, audio: "PETRUSHKA",
+  },
   location: { text: "idhar dekho.", register: "betu", chime: true },
-  authorization: { text: "theek hai, betu.", register: "betu", chime: true },
+  authorization: { text: "theek hai, betu.", register: "betu", chime: true, priority: 5 },
   inactivity: { priority: 1, text: "so gaye, betu?", register: "betu", chime: true },
 };
 

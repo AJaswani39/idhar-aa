@@ -115,9 +115,8 @@
 }
 
 .title-screen small {
-  position: absolute;
-  bottom: 25px;
-  color: #333333;
+  margin-block: 0.75rem;
+  color: #777777;
 }
 
 .warning-container {

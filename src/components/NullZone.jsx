@@ -106,7 +106,7 @@ function IsolationControl({ zone, onAction }) {
   );
 }
 
-function ReconnectionReport({ stage, onReturn }) {
+function ReconnectionReport({ stage, onReturn, audioControls }) {
   const title = useRef(null);
   useEffect(() => title.current.focus(), []);
 
@@ -138,19 +138,20 @@ function ReconnectionReport({ stage, onReturn }) {
             <button onClick={onReturn}>Return to ConeOS</button>
           </>
         )}
+        {audioControls}
       </section>
     </main>
   );
 }
 
-export default function NullZone({ session, onAction, onReturn }) {
+export default function NullZone({ session, onAction, onReturn, audioControls }) {
   const [section, setSection] = useState(SECTIONS[0]);
   const heading = useRef(null);
   useEffect(() => { heading.current?.focus(); }, []);
   const zone = session.nullZone;
 
   if ([STAGE.LOCATING, STAGE.REPORT, STAGE.CONNECTED, STAGE.MESSAGE, STAGE.COMPLETE].includes(zone.stage)) {
-    return <ReconnectionReport stage={zone.stage} onReturn={onReturn} />;
+    return <ReconnectionReport stage={zone.stage} onReturn={onReturn} audioControls={audioControls} />;
   }
 
   const pulse = zone.stage === STAGE.PULSE;
@@ -168,6 +169,7 @@ export default function NullZone({ session, onAction, onReturn }) {
           <meter aria-label="Isolation integrity" min={0} max={100} value={zone.integrity} />
         </div>
       </header>
+      {audioControls}
       <dl className="nz-telemetry" aria-live="polite">
         <div><dt>LOCAL CONNECTIONS</dt><dd>0</dd></div>
         <div><dt>EXTERNAL CONNECTIONS</dt><dd>0</dd></div>

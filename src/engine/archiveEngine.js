@@ -73,7 +73,21 @@ An increase in font size does not necessarily
 correspond to an increase in danger.
 
 In certain circumstances, the smallest text
-represents the most severe condition.`,
+represents the most severe condition.
+
+HARMONIC CORRELATION ADDENDUM
+
+The same register may be accompanied by different harmonies.
+A dissonant voicing may express concern, suspicion or correction.
+Volume does not determine authority.
+
+Only mummyjaan.exe can issue a genuine Cosmic Tritone.
+ConeOS diagnostics may reproduce the interval independently.
+
+Petrushka voicing: final instruction. Two major triads separated
+by a tritone. No resolution was recorded.
+
+VENGEANCE output itself remains silent.`,
   },
   {
     id: "null-zone",

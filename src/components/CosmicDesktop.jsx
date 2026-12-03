@@ -53,6 +53,7 @@ const terminalApplication = { id: "terminal", name: "ConeOS Terminal", icon: "‚å
 
 function CosmicDesktop({
   session,
+  audioControls,
   communicationId,
   anticipationEnabled,
   onPostIsolationInvestigate,
@@ -527,6 +528,7 @@ function closeArchive() {
         <span className="network-connected">
           ‚óè {postIsolation ? "Operator Connected" : `Cosmic Network ${disconnected ? "Disconnected" : "Connected"}`}
         </span>
+        {audioControls}
       </footer>
 
     </main>
