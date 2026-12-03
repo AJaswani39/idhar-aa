@@ -95,7 +95,7 @@ function ConeMail({ chapter, triggeredEvents, readMail, onRead }) {
                 </div>
               )}
 
-              {selectedMessage.cosmic && (
+              {selectedMessage.cosmic && !selectedMessage.quiet && (
                 <p className="mail-origin-error">
                   [ WARNING ] Sender exists outside
                   recognized mail infrastructure.

@@ -1,7 +1,8 @@
 import NullZone from "./components/NullZone";
 import { getNullZoneDelay, NZ_STAGE } from "./engine/nullZoneEngine";
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
-import { playConnectionChime } from "./engine/soundEngine";
+import { DREAD_SCENES } from "./engine/dreadEngine";
+import { createCosmicAudioPlayer } from "./engine/soundEngine";
 import { createRunState, GAME_PHASES, getSceneDuration, reduceGamePhase } from "./engine/gamePhaseEngine";
 import { discoverEnding, readEndings, saveEndings } from "./engine/endingCollection";
 import CosmicConsequence from "./components/CosmicConsequence";
@@ -27,10 +28,11 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, discovered, o
   const [run, advance] = useReducer(reduceGamePhase, startImmediately, createRunState);
   const [visibleCount, setVisibleCount] = useState(1);
   const [collectionOpen, setCollectionOpen] = useState(false);
-  const { phase, scene, session, snapshot, endingId } = run;
+  const { phase, scene, session, snapshot, endingId, dreadScene } = run;
   const dispatch = useCallback((action) => advance({ type: "session", action }), []);
   const booting = phase === GAME_PHASES.BOOTING;
   const desktopReady = phase === GAME_PHASES.PLAYING;
+  const dreadActive = phase === GAME_PHASES.DREAD;
   const isolated = phase === GAME_PHASES.NULL_ZONE;
   const zoneStage = session.nullZone.stage;
   const { behavior, chimeCount, displeasure, interventionDeadline } = session;
@@ -39,50 +41,63 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, discovered, o
   const pastDeathGate = snapshot !== null;
   const warning = COSMIC_WARNINGS[cosmicState];
   const audioEnabled = useRef(false);
-  const activeChimes = useRef(new Set());
-  const nextChimeTime = useRef(0);
+  const [audioPlayer] = useState(createCosmicAudioPlayer);
   const playedChimeCount = useRef(0);
   const playedMessages = useRef(new Set());
   const zoneChimePlayed = useRef(false);
+  const rendererSoundPlayed = useRef(false);
+  const focusBeforeDread = useRef(null);
+  const dreadOverlay = useRef(null);
+  const majorEvent = session.authorizationSequence !== null || session.interventionDeadline !== null;
+  const uiSuspended = isolated || dreadActive;
   const communicationId = desktopReady && interventionDeadline === null && session.authorizationSequence === null
     ? behavior.messages[0]
     : undefined;
 
-  useCosmicNarrative({ session, dispatch, cosmicSilence: pastDeathGate || isolated, communicationId });
+  useCosmicNarrative({ session, dispatch, cosmicSilence: pastDeathGate || uiSuspended, communicationId });
 
-  const playChime = useCallback(() => {
-    if (!audioEnabled.current) return;
-    const chimes = activeChimes.current;
-    const chime = playConnectionChime(
-      audioContextRef.current,
-      nextChimeTime.current,
-      () => chimes.delete(chime)
-    );
-    if (chime) {
-      chimes.add(chime);
-      nextChimeTime.current = chime.endTime;
-    }
-  }, [audioContextRef]);
+  const playChime = useCallback((signature = "NORMAL_CONNECTION") => {
+    if (audioEnabled.current) audioPlayer.play(audioContextRef.current, signature);
+  }, [audioContextRef, audioPlayer]);
 
   useLayoutEffect(() => {
-    if (pastDeathGate) return;
-    audioEnabled.current = true;
-    nextChimeTime.current = 0;
-    const chimes = activeChimes.current;
+    if (dreadActive) {
+      dreadOverlay.current?.focus();
+    } else if (focusBeforeDread.current) {
+      if (desktopReady) focusBeforeDread.current.focus();
+      focusBeforeDread.current = null;
+    }
+  }, [desktopReady, dreadActive]);
+
+  const investigateAfterIsolation = useCallback((target) => {
+    focusBeforeDread.current = target;
+    dispatch({ type: "post-isolation-investigate" });
+  }, [dispatch]);
+
+  useLayoutEffect(() => {
+    audioEnabled.current = !pastDeathGate && !majorEvent && !dreadActive;
+    if (dreadActive && dreadScene === "renderer") audioEnabled.current = true;
     return () => {
       audioEnabled.current = false;
-      chimes.forEach((chime) => chime.stop());
-      chimes.clear();
+      audioPlayer.cancel();
     };
-  }, [isolated, pastDeathGate]);
+  }, [audioPlayer, dreadActive, isolated, majorEvent, pastDeathGate, dreadScene]);
 
   useEffect(() => {
-    if (pastDeathGate) return;
+    if (pastDeathGate || majorEvent) return;
+    if (dreadActive) {
+      playedChimeCount.current = chimeCount;
+      if (dreadScene === "renderer" && !rendererSoundPlayed.current) {
+        rendererSoundPlayed.current = true;
+        playChime("ANOMALOUS_CONNECTION");
+      }
+      return;
+    }
     if (isolated) {
       playedChimeCount.current = chimeCount;
       if (zoneStage === NZ_STAGE.CONNECTED && !zoneChimePlayed.current) {
         zoneChimePlayed.current = true;
-        playChime();
+        playChime("MANIFESTATION");
       }
       return;
     }
@@ -91,11 +106,13 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, discovered, o
       playedChimeCount.current += 1;
       playChime();
     }
-    if (BEHAVIOR_MESSAGES[communicationId]?.chime && !playedMessages.current.has(communicationId)) {
+    const message = BEHAVIOR_MESSAGES[communicationId];
+    const signature = message?.audio ?? (message?.chime ? "NORMAL_CONNECTION" : null);
+    if (signature && !playedMessages.current.has(communicationId)) {
       playedMessages.current.add(communicationId);
-      playChime();
+      playChime(signature);
     }
-  }, [chimeCount, communicationId, isolated, pastDeathGate, playChime, zoneStage]);
+  }, [chimeCount, communicationId, dreadActive, isolated, majorEvent, pastDeathGate, playChime, dreadScene, zoneStage]);
 
   useEffect(() => {
     if (!booting) return;
@@ -129,9 +146,9 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, discovered, o
   const duration = getSceneDuration(run);
   useEffect(() => {
     if (duration === null) return;
-    const timer = setTimeout(() => advance({ type: "scene-complete", phase, scene }), duration);
+    const timer = setTimeout(() => advance({ type: "scene-complete", phase, scene, dreadScene }), duration);
     return () => clearTimeout(timer);
-  }, [duration, phase, scene]);
+  }, [dreadScene, duration, phase, scene]);
 
   useEffect(() => {
     if (phase === GAME_PHASES.ENDING) onDiscover(endingId);
@@ -157,7 +174,7 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, discovered, o
           Initialize ConeOS
         </button>
         <button onClick={() => setCollectionOpen(true)}>Ending Collection</button>
-        <small>Development Build 0.2.0</small>
+        <small>Development Build 0.2.1</small>
       </main>
     );
   }
@@ -178,12 +195,15 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, discovered, o
     return <CosmicConsequence run={run} onChoose={(choice) => advance({ type: "summon", choice })} />;
   }
 
-  if (desktopReady || isolated) {
+  if (desktopReady || isolated || dreadActive) {
+    const frame = dreadActive ? DREAD_SCENES[dreadScene][scene] : null;
     return (
       <>
-        <div hidden={isolated} inert={isolated}>
+        <div hidden={uiSuspended} inert={uiSuspended}>
           <CosmicDesktop
             session={session}
+            anticipationEnabled={desktopReady && !majorEvent}
+            onPostIsolationInvestigate={investigateAfterIsolation}
             communicationId={communicationId}
             dispatch={dispatch}
             performAction={performAction}
@@ -192,6 +212,14 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, discovered, o
             displeasure={displeasure}
           />
         </div>
+        {frame && (
+          <section className={`dread-screen dread-screen--${dreadScene}`} ref={dreadOverlay} tabIndex={-1} aria-label="ConeOS display">
+            <div aria-live="polite" aria-atomic="true">
+              {frame.errors && frame.errors.map((line) => <p key={line}>{line}</p>)}
+              {frame.text && <CosmicMessage register={frame.register}>{frame.text}</CosmicMessage>}
+            </div>
+          </section>
+        )}
         {isolated && (
           <NullZone
             session={session}

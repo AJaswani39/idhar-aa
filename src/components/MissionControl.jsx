@@ -1,5 +1,5 @@
 import { NZ_STAGE } from "../engine/nullZoneEngine";
-import { getMissionChapters, OBJECTIVE_STATUS } from "../engine/missionEngine";
+import { getMissionChapters, getPostIsolationAssessment, OBJECTIVE_STATUS } from "../engine/missionEngine";
 import CosmicMessage from "./CosmicMessage";
 
 const CHAPTER_NUMERALS = ["I", "II", "III", "IV"];
@@ -20,7 +20,7 @@ function ChapterObjectives({ chapter }) {
       <div
         className="mission-progress"
         role="progressbar"
-        aria-label={`Chapter ${chapter.number} progress`}
+        aria-label={`${chapter.title} progress`}
         aria-valuenow={chapter.completed}
         aria-valuemin={0}
         aria-valuemax={chapter.total}
@@ -64,6 +64,7 @@ function RestorationReport() {
 
 export default function MissionControl({ session, onRestore, isolated = false }) {
   const chapters = getMissionChapters(session);
+  const assessment = getPostIsolationAssessment(session);
   const current = chapters.at(-1);
   const complete = current.completed === current.total &&
     (current.number !== 4 || session.nullZone.stage === NZ_STAGE.COMPLETE);
@@ -72,24 +73,38 @@ export default function MissionControl({ session, onRestore, isolated = false })
   return (
     <div className="mission-control">
       <p className="system-label">{isolated ? "ISOLATION RESEARCH PROTOCOL · NZ-003" : "WORKSTATION RECOVERY PROTOCOL · CRW-001"}</p>
-      <h3>CHAPTER {CHAPTER_NUMERALS[current.number - 1]} — {current.title.toUpperCase()}</h3>
-      <p>STATUS: {complete ? "COMPLETE" : "IN PROGRESS"}</p>
-      <ChapterObjectives chapter={current} />
-      {restoration && (
-        <button className="desktop-button" disabled={restoration.status === OBJECTIVE_STATUS.LOCKED} onClick={onRestore}>
-          Restore Factory Settings
-        </button>
+      {assessment ? (
+        <>
+          <h3>POST-ISOLATION ASSESSMENT</h3>
+          <ChapterObjectives chapter={assessment} />
+          {assessment.completed === assessment.total && (
+            <div className="archive-complete">
+              <p>ASSESSMENT COMPLETE</p>
+              <p>NEXT CHAPTER: INSTANCE 0</p>
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          <h3>CHAPTER {CHAPTER_NUMERALS[current.number - 1]} — {current.title.toUpperCase()}</h3>
+          <p>STATUS: {complete ? "COMPLETE" : "IN PROGRESS"}</p>
+          <ChapterObjectives chapter={current} />
+          {restoration && (
+            <button className="desktop-button" disabled={restoration.status === OBJECTIVE_STATUS.LOCKED} onClick={onRestore}>
+              Restore Factory Settings
+            </button>
+          )}
+          {current.number === 2 && !session.archiveAccessed && <RestorationReport />}
+          {current.number === 3 && complete && (
+            <div className="archive-complete">
+              <p>NEXT CHAPTER: THE NULL ZONE</p>
+              <p>NULL ZONE PROTOCOL: AUTHORIZED</p>
+              <p>Run nullzone --enter in ConeOS Terminal.</p>
+            </div>
+          )}
+        </>
       )}
-      {current.number === 2 && !session.archiveAccessed && <RestorationReport />}
-      {current.number === 3 && complete && (
-        <div className="archive-complete">
-          <p>NEXT CHAPTER: THE NULL ZONE</p>
-          <p>NULL ZONE PROTOCOL: AUTHORIZED</p>
-          <p>Run nullzone --enter in ConeOS Terminal.</p>
-        </div>
-      )}
-      {current.number === 4 && complete && <p>NEXT CHAPTER: INSTANCE 0</p>}
-      {chapters.slice(0, -1).reverse().map((chapter) => (
+      {chapters.slice(0, assessment ? chapters.length : -1).reverse().map((chapter) => (
         <details key={chapter.number} className="mission-chapter-summary">
           <summary>Chapter {CHAPTER_NUMERALS[chapter.number - 1]} — {chapter.title} · Complete</summary>
           <ChapterObjectives chapter={chapter} />

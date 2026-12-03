@@ -1,3 +1,4 @@
+import { DREAD_EVENTS } from "./dreadEngine.js";
 import { ANOMALIES, canMaintainIsolation, NULL_ZONE_RECORDS, NZ_STAGE, SUBSYSTEMS } from "./nullZoneEngine.js";
 import { CLASSIFIED_DOCUMENTS } from "./archiveEngine.js";
 import { FRAGMENTS } from "./authorizationEngine.js";
@@ -96,4 +97,20 @@ export function getMissionChapters(session) {
         "Trace the connection endpoint in Diagnostics."),
     ]),
   ].slice(0, story.chapter);
+}
+
+export function getPostIsolationAssessment(session) {
+  if (!session.triggeredEvents.includes(DREAD_EVENTS.RECOVERY)) return null;
+  const { network, tasks, report, recoveryRead, dinnerRead } = session.dread;
+  return chapter(4, "Post-Isolation Assessment", "Review ConeOS after the return from NZ-003.", [
+    objective("classification", "Review the updated connection classification", network ? COMPLETED : AVAILABLE,
+      "Open Network Manager to review the current endpoint."),
+    objective("tasks", "Inspect the post-isolation Task Manager", tasks ? COMPLETED : AVAILABLE,
+      "Open Task Manager to check the current process association."),
+    objective("report", "Review the previous operator’s final session report", report ? COMPLETED : AVAILABLE,
+      "Look for the final session report in File Explorer → COSMIC_NETWORK."),
+    objective("correspondence", "Review new recovery correspondence", dinnerRead ? COMPLETED : recoveryRead ? IN_PROGRESS : AVAILABLE,
+      recoveryRead ? "Review the new correspondence in ConeMail after consulting the final session report." :
+        "Check ConeMail for the endpoint classification update."),
+  ]);
 }

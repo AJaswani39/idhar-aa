@@ -1,8 +1,12 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { parseTerminalCommand } from "../engine/terminalEngine";
+import useAnticipation from "../useAnticipation";
 import "./ConeTerminal.css";
 
-export default function ConeTerminal({ terminal, onCommand }) {
+export default function ConeTerminal({ terminal, onCommand, onAnticipate }) {
   const [input, setInput] = useState("");
+  const [hasDisconnectDraft, setHasDisconnectDraft] = useState(false);
+  useAnticipation(hasDisconnectDraft ? "anticipate-disconnect" : null, onAnticipate);
   const [historyIndex, setHistoryIndex] = useState(null);
   const draftRef = useRef("");
   const outputRef = useRef(null);
@@ -16,6 +20,7 @@ export default function ConeTerminal({ terminal, onCommand }) {
   function submit(event) {
     event.preventDefault();
     if (!input.trim()) return;
+    setHasDisconnectDraft(false);
     onCommand(input);
     setInput("");
     setHistoryIndex(null);
@@ -30,6 +35,7 @@ export default function ConeTerminal({ terminal, onCommand }) {
     const index = historyIndex ?? history.length;
     if (historyIndex === null) draftRef.current = input;
     const next = Math.max(0, Math.min(history.length, index + (event.key === "ArrowUp" ? -1 : 1)));
+    setHasDisconnectDraft(false);
     setHistoryIndex(next === history.length ? null : next);
     setInput(next === history.length ? draftRef.current : history[next]);
   }
@@ -47,7 +53,12 @@ export default function ConeTerminal({ terminal, onCommand }) {
           autoComplete="off"
           spellCheck={false}
           value={input}
-          onChange={(event) => setInput(event.target.value)}
+          onBlur={() => setHasDisconnectDraft(false)}
+          onChange={(event) => {
+            const value = event.target.value;
+            setInput(value);
+            setHasDisconnectDraft(parseTerminalCommand(value) === "cosmic --disconnect");
+          }}
           onKeyDown={navigateHistory}
         />
         <button type="submit" className="desktop-button">Run</button>

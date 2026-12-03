@@ -1,3 +1,4 @@
+import { DREAD_EVENTS, DREAD_SCENES, getDreadScene } from "./dreadEngine.js";
 import { NULL_ZONE_RECORDS, NZ_STAGE, reduceNullZone } from "./nullZoneEngine.js";
 import { CLASSIFIED_DOCUMENTS, SEALED_DOCUMENT } from "./archiveEngine.js";
 import { COSMIC_ACTIONS, COSMIC_STATES, getCosmicState } from "./cosmicEngine.js";
@@ -12,6 +13,7 @@ export const GAME_PHASES = {
   BOOTING: "BOOTING",
   PLAYING: "PLAYING",
   NULL_ZONE: "NULL_ZONE",
+  DREAD: "DREAD",
   COSMIC_SILENCE: "COSMIC_SILENCE",
   COSMIC_VENGEANCE: "COSMIC_VENGEANCE",
   SUMMONING: "SUMMONING",
@@ -29,6 +31,7 @@ export function createRunState(startImmediately = false) {
     snapshot: null,
     endingId: null,
     scene: 0,
+    dreadScene: null,
   };
 }
 
@@ -72,6 +75,7 @@ function captureSnapshot(session, action) {
 
 export function getSceneDuration(run) {
   switch (run.phase) {
+    case PHASE.DREAD: return DREAD_SCENES[run.dreadScene][run.scene].duration;
     case PHASE.COSMIC_SILENCE: return 5000;
     case PHASE.COSMIC_VENGEANCE: return 6000;
     case PHASE.DEEP_BLACK_SILENCE: return run.scene === -1 ? 5000 : 6000;
@@ -88,13 +92,23 @@ export function reduceGamePhase(run, action) {
     case "boot-complete":
       return run.phase === PHASE.BOOTING ? { ...run, phase: PHASE.PLAYING } : run;
     case "session": {
-      if (run.phase !== PHASE.BOOTING && run.phase !== PHASE.PLAYING) return run;
+      if (run.phase !== PHASE.BOOTING && run.phase !== PHASE.PLAYING && run.phase !== PHASE.DREAD) return run;
+      if (action.action.type === "anticipate" && run.phase !== PHASE.PLAYING) return run;
+      const dreadScene = run.phase === PHASE.PLAYING ? getDreadScene(run.session, action.action) : null;
+      if (dreadScene) {
+        const { session } = run;
+        return {
+          ...run, phase: PHASE.DREAD, dreadScene, scene: 0,
+          session: { ...session, dread: { ...session.dread, scenes: [...session.dread.scenes, dreadScene] } },
+        };
+      }
       const session = reduceCosmicSession(run.session, action.action);
       if (session === run.session) return run;
       if (getCosmicState(session.displeasure) === COSMIC_STATES.COSMIC_SILENCE) {
-        return { ...run, session, phase: PHASE.COSMIC_SILENCE, snapshot: captureSnapshot(session, action.action) };
+        return { ...run, session, phase: PHASE.COSMIC_SILENCE, scene: 0, dreadScene: null, snapshot: captureSnapshot(session, action.action) };
       }
 
+      if (run.phase === PHASE.DREAD) return run;
       if (run.phase === PHASE.PLAYING && canEnterNullZone(session, action.action)) {
         return { ...run, phase: PHASE.NULL_ZONE, session: isolateWorkstation(session) };
       }
@@ -112,7 +126,7 @@ export function reduceGamePhase(run, action) {
         phase: PHASE.PLAYING,
         session: {
           ...run.session,
-          triggeredEvents: [...run.session.triggeredEvents, COSMIC_EVENTS.NULL_ZONE_COMPLETED],
+          triggeredEvents: [...run.session.triggeredEvents, COSMIC_EVENTS.NULL_ZONE_COMPLETED, DREAD_EVENTS.RECOVERY],
           terminal: {
             ...run.session.terminal,
             output: [...run.session.terminal.output, "[ OK ] NZ-003 FIELD SESSION COMPLETE — WORKSTATION ACCESS RESTORED"],
@@ -128,7 +142,8 @@ export function reduceGamePhase(run, action) {
         endingId: selectEnding(run.snapshot, action.choice),
       };
     case "scene-complete":
-      return action.phase === run.phase && action.scene === run.scene ? advanceScene(run) : run;
+      return action.phase === run.phase && action.scene === run.scene &&
+        (run.phase !== PHASE.DREAD || action.dreadScene === run.dreadScene) ? advanceScene(run) : run;
     default:
       return run;
   }
@@ -136,6 +151,10 @@ export function reduceGamePhase(run, action) {
 
 function advanceScene(run) {
   switch (run.phase) {
+    case PHASE.DREAD:
+      return run.scene + 1 < DREAD_SCENES[run.dreadScene].length
+        ? { ...run, scene: run.scene + 1 }
+        : { ...run, phase: PHASE.PLAYING, dreadScene: null, scene: 0 };
     case PHASE.COSMIC_SILENCE: return { ...run, phase: PHASE.COSMIC_VENGEANCE };
     case PHASE.COSMIC_VENGEANCE: return { ...run, phase: PHASE.SUMMONING };
     case PHASE.DEEP_BLACK_SILENCE:

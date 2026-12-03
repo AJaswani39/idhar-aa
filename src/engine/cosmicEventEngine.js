@@ -1,3 +1,4 @@
+import { createDreadState, DREAD_EVENTS, FINAL_REPORT, inspectDread } from "./dreadEngine.js";
 import { createNullZoneState } from "./nullZoneEngine.js";
 import {
   AUTHORIZATION_STEPS,
@@ -15,6 +16,9 @@ import {
 } from "./cosmicEngine.js";
 import {
   acknowledgeWarning,
+  anticipate,
+  getApologyChange,
+  recordCooperation,
   BEHAVIOR_MESSAGES,
   createBehaviorState,
   queueBehaviorMessage,
@@ -45,6 +49,7 @@ export const INTERVENTION_DELAY_MS = 8000;
 export function createCosmicSession() {
   return {
     displeasure: 0,
+    dread: createDreadState(),
     story: createStoryState(),
     nullZone: createNullZoneState(),
     classifiedOpened: [],
@@ -79,28 +84,54 @@ export function reduceCosmicSession(state, action) {
 
 function applySessionAction(state, action) {
   switch (action.type) {
-    case "displeasure":
+    case "displeasure": {
+      const change = action.change === COSMIC_ACTIONS.APOLOGIZE ? getApologyChange(state.behavior) : action.change;
+      const displeasure = updateDispleasure(state.displeasure, change);
       return {
         ...state,
-        displeasure: updateDispleasure(state.displeasure, action.change),
+        displeasure,
         behavior: recordCosmicAction(state.behavior, action.change),
       };
-    case "recover-document":
-      return { ...state, story: recoverDocument(state.story, action.id) };
+    }
+    case "recover-document": {
+      const story = recoverDocument(state.story, action.id);
+      if (story.recoveredDocuments.length === state.story.recoveredDocuments.length) return state;
+      return { ...state, story, behavior: recordCooperation(state.behavior, `research:${action.id}`) };
+    }
+    case "anticipate": {
+      if (state.interventionDeadline !== null || state.authorizationSequence !== null ||
+          state.terminal.reconnectDeadline !== null) return state;
+      const behavior = anticipate(state.behavior, action.id, action.now);
+      return behavior === state.behavior ? state : { ...state, behavior };
+    }
+    case "inspect-classification":
+      return cooperate(state, inspectDread(state, "network"), "recovery:network");
+    case "inspect-post-isolation-tasks":
+      return cooperate(state, inspectDread(state, "tasks"), "recovery:tasks");
     case "investigate-network":
-      return { ...state, story: { ...state.story, networkInvestigated: true } };
+      if (state.story.networkInvestigated) return state;
+      return {
+        ...state, story: { ...state.story, networkInvestigated: true },
+        behavior: recordCooperation(state.behavior, "investigate-network"),
+      };
     case "restore-workstation":
       if (!canRestoreWorkstation(state.story)) return state;
       return {
         ...state,
         story: { ...state.story, restorationAttempted: true, chapter: 2 },
+        behavior: recordCooperation(state.behavior, "restore-workstation"),
       };
     case "access-archive":
       return state.story.chapter >= 2 ? { ...state, archiveAccessed: true } : state;
     case "resume-archive":
       return state.selectedArchiveId === NULL_ZONE_ARCHIVE_ID ? collectFragment(state, 0) : state;
     case "read-mail":
-      return action.id === NULL_ZONE_MAIL_ID ? collectFragment(state, 1) : state;
+      if (action.id === NULL_ZONE_MAIL_ID) return collectFragment(state, 1);
+      if (action.id === DREAD_EVENTS.RECOVERY) return cooperate(state, inspectDread(state, "recoveryRead"), "recovery:mail");
+      if (action.id === DREAD_EVENTS.DINNER && state.triggeredEvents.includes(DREAD_EVENTS.DINNER)) {
+        return inspectDread(state, "dinnerRead");
+      }
+      return state;
     case "authorization-step":
       return advanceAuthorization(state, action.deadline);
     case "open-archive":
@@ -137,7 +168,8 @@ function applySessionAction(state, action) {
         chimeCount: state.chimeCount + 1,
       };
     case "inactivity-due":
-      if (state.story.chapter < 3) return state;
+      if (state.story.chapter < 3 || state.behavior.messages.length || state.authorizationSequence ||
+          state.interventionDeadline !== null || state.terminal.reconnectDeadline !== null) return state;
       return { ...state, behavior: queueBehaviorMessage(state.behavior, "inactivity") };
     case "dismiss-communication":
       return finishCommunication(state, action);
@@ -181,10 +213,15 @@ function runTerminalCommand(state, { input, now }) {
   const disconnected = terminal.reconnectDeadline !== null;
   if (command === "cosmic --disconnect") {
     next = applySessionAction(next, { type: "displeasure", change: COSMIC_ACTIONS.DISCONNECT_NETWORK });
+    // Chapter III requires this first attempt. Later attempts carry the full cost.
+    if (!terminal.disconnectAttempted) next.displeasure = Math.min(next.displeasure, 99);
     next.terminal.disconnectAttempted = true;
     next.terminal.reconnectDeadline = terminal.reconnectDeadline ?? now + RECONNECT_DELAY_MS;
   }
-  if (command === "cosmic --inspect") next.terminal.instanceInspected = true;
+  if (command === "cosmic --inspect" && !terminal.instanceInspected) {
+    next.terminal.instanceInspected = true;
+    next.behavior = recordCooperation(next.behavior, "inspect-instance");
+  }
   if (command === "cosmic --locate") {
     const locationQueries = next.behavior.locationQueries + 1;
     next.behavior = { ...next.behavior, locationQueries };
@@ -233,6 +270,17 @@ function runTerminalCommand(state, { input, now }) {
 function openArchive(state, { id, now }) {
   if (state.story.chapter < 2) return state;
 
+  if (id === FINAL_REPORT.id) {
+    const inspected = inspectDread(state, "report");
+    if (!inspected.dread.report) return state;
+    const next = cooperate(state, inspected, "recovery:report");
+    return {
+      ...next,
+      selectedArchiveId: id,
+      behavior: queueBehaviorMessage(next.behavior, "final-report"),
+    };
+  }
+
   const sealed = id === SEALED_DOCUMENT.id;
   if (!sealed && !CLASSIFIED_DOCUMENTS.some((document) => document.id === id)) {
     return state;
@@ -242,13 +290,15 @@ function openArchive(state, { id, now }) {
   const alreadyOpened = sealed ? state.sealedOpened : state.classifiedOpened.includes(id);
   if (alreadyOpened) return id === NULL_ZONE_ARCHIVE_ID ? collectFragment(selected, 0) : selected;
 
-  const displeasure = updateDispleasure(
-    state.displeasure,
-    sealed ? COSMIC_ACTIONS.OPEN_SEALED_ARCHIVE : COSMIC_ACTIONS.READ_CLASSIFIED
-  );
+  const displeasure = sealed
+    ? updateDispleasure(state.displeasure, COSMIC_ACTIONS.OPEN_SEALED_ARCHIVE)
+    : Math.min(99, updateDispleasure(state.displeasure, COSMIC_ACTIONS.READ_CLASSIFIED));
   const next = {
     ...selected,
     displeasure,
+    behavior: sealed
+      ? recordCosmicAction(state.behavior, COSMIC_ACTIONS.OPEN_SEALED_ARCHIVE)
+      : recordCooperation(state.behavior, `classified:${id}`),
     sealedOpened: state.sealedOpened || sealed,
     classifiedOpened: sealed ? state.classifiedOpened : [...state.classifiedOpened, id],
   };
@@ -273,7 +323,9 @@ function openArchive(state, { id, now }) {
 function collectFragment(state, index) {
   if (!state.triggeredEvents.includes(COSMIC_EVENTS.NULL_ZONE_DISCOVERED)) return state;
   const fragments = recoverFragment(state.fragments, index);
-  return fragments === state.fragments ? state : { ...state, fragments };
+  return fragments === state.fragments ? state : {
+    ...state, fragments, behavior: recordCooperation(state.behavior, `fragment:${index}`),
+  };
 }
 
 function advanceAuthorization(state, deadline) {
@@ -298,4 +350,8 @@ function advanceAuthorization(state, deadline) {
     authorizationSequence: { index: sequence.index + 1, deadline: deadline + nextStep.delay },
     terminal: { ...state.terminal, output: [...state.terminal.output, step.line] },
   };
+}
+
+function cooperate(previous, next, id) {
+  return next === previous ? previous : { ...next, behavior: recordCooperation(next.behavior, id) };
 }

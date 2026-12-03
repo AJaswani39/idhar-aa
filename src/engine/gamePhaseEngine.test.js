@@ -67,7 +67,7 @@ test("all six endings are reachable with ordinary player actions", () => {
   assert.equal(curiosity.snapshot.trigger, DEATH_GATE_TRIGGERS.SEALED);
   finishEnding(curiosity, "E03");
   const mixed = CLASSIFIED_DOCUMENTS.slice(0, 2).reduce(open, [T, T, D, D].reduce(change, chapterTwo()));
-  finishEnding(mixed, "E04");
+  finishEnding(open(mixed, SEALED_DOCUMENT), "E04");
   finishEnding(termination, "E05", SUMMONING_CHOICES.STAY_SEATED);
 
   const acknowledged = act(change(boot(), T), {

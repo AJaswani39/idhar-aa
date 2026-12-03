@@ -1,10 +1,12 @@
+import AnticipationButton from "./AnticipationButton";
+import { DREAD_EVENTS, FINAL_REPORT } from "../engine/dreadEngine";
 import MissionControl from "./MissionControl";
 import { FRAGMENTS, NULL_ZONE_ARCHIVE_ID } from "../engine/authorizationEngine";
 import ConeTerminal from "./ConeTerminal";
 import CosmicCommunication from "./CosmicCommunication";
 import { BEHAVIOR_MESSAGES } from "../engine/behaviorEngine";
 import { COSMIC_EVENTS } from "../engine/cosmicEventEngine";
-import { useState, useRef } from "react";
+import { useState, useRef, useCallback } from "react";
 import { COSMIC_ACTIONS } from "../engine/cosmicEngine";
 import "./CosmicDesktop.css";
 import ConeMail from "./ConeMail";
@@ -52,6 +54,8 @@ const terminalApplication = { id: "terminal", name: "ConeOS Terminal", icon: "�
 function CosmicDesktop({
   session,
   communicationId,
+  anticipationEnabled,
+  onPostIsolationInvestigate,
   dispatch,
   performAction,
   warning,
@@ -65,9 +69,11 @@ function CosmicDesktop({
   const [selectedDocument, setSelectedDocument] = useState(null);
   const [readMail, setReadMail] = useState([]);
   const [archiveOpen, setArchiveOpen] = useState(false);
-  const selectedArchive = selectedArchiveId === SEALED_DOCUMENT.id
-    ? SEALED_DOCUMENT
-    : CLASSIFIED_DOCUMENTS.find((document) => document.id === selectedArchiveId);
+  const postIsolation = triggeredEvents.includes(DREAD_EVENTS.RECOVERY);
+  const selectedArchive = [SEALED_DOCUMENT, FINAL_REPORT, ...CLASSIFIED_DOCUMENTS]
+    .find((document) => document.id === selectedArchiveId);
+  const anticipate = useCallback((id) => dispatch({ type: "anticipate", id, now: performance.now() }), [dispatch]);
+  const onAnticipate = anticipationEnabled ? anticipate : undefined;
   const availableApplications = story.chapter >= 3 ? [...applications, terminalApplication] : applications;
   const nullZoneDiscovered = triggeredEvents.includes(COSMIC_EVENTS.NULL_ZONE_DISCOVERED);
   const disconnected = session.terminal.reconnectDeadline !== null;
@@ -89,6 +95,8 @@ function CosmicDesktop({
   const workspaceRef = useRef(null);
 
   function openApplication(id) {
+    if (postIsolation && id === "network") dispatch({ type: "inspect-classification" });
+    if (postIsolation && id === "tasks") dispatch({ type: "inspect-post-isolation-tasks" });
     if (id === "files" && archiveOpen && selectedArchiveId === NULL_ZONE_ARCHIVE_ID) {
       dispatch({ type: "resume-archive" });
     }
@@ -111,9 +119,7 @@ function CosmicDesktop({
   }
 
   function disconnectNetwork() {
-    setNetworkResponse(
-      "[ ERROR ] Cosmic connection remains active."
-    );
+    setNetworkResponse("disconnect");
 
     performAction(COSMIC_ACTIONS.DISCONNECT_NETWORK);
   }
@@ -174,12 +180,14 @@ function CosmicDesktop({
   dispatch({ type: "recover-document", id: document.id });
 }
 
-function investigateNetwork() {
+function investigateNetwork(event) {
+  if (postIsolation) {
+    onPostIsolationInvestigate(event.currentTarget);
+    return;
+  }
   dispatch({ type: "investigate-network" });
 
-  setNetworkResponse(
-    "[ WARNING ] Connection origin could not be resolved."
-  );
+  setNetworkResponse("investigation");
 }
 
 function restoreWorkstation() {
@@ -222,6 +230,9 @@ function closeArchive() {
       sealedOpened={sealedOpened}
       sealedCorrupted={sealedCorrupted}
       selectedArchive={selectedArchive}
+      postIsolation={postIsolation}
+      reportRead={session.dread.report}
+      onAnticipate={onAnticipate}
       authorizationAppendix={nullZoneDiscovered && selectedArchiveId === NULL_ZONE_ARCHIVE_ID
         ? `RESEARCH AUTHORIZATION APPENDIX\nAUTHORIZATION FRAGMENT 01: ${FRAGMENTS[0]}`
         : null}
@@ -315,23 +326,21 @@ function closeArchive() {
 
             <div className="desktop-process protected">
               <span>mummyjaan.exe</span>
-              <span>0000</span>
-              <span>{disconnected ? "Unreachable" : "Connected"}</span>
+              <span>{postIsolation ? "PID: 0000" : "0000"}</span>
+              <span>{postIsolation ? "STATUS: CONNECTED" : disconnected ? "Unreachable" : "Connected"}</span>
             </div>
 
-            <button
-              className="desktop-button"
-              onClick={terminateInstance}
-            >
-              Terminate Instance 0
-            </button>
+            {postIsolation && <p className="system-label">ASSOCIATED OPERATOR: YOU</p>}
 
-            <button
-              className="desktop-button"
-              onClick={apologize}
-            >
+            <AnticipationButton cue="anticipate-termination" onAnticipate={onAnticipate}
+              className="desktop-button" onClick={terminateInstance}>
+              {postIsolation ? "Request Separation" : "Terminate Instance 0"}
+            </AnticipationButton>
+
+            <AnticipationButton cue="anticipate-apology" onAnticipate={onAnticipate}
+              className="desktop-button" onClick={apologize}>
               Apologize
-            </button>
+            </AnticipationButton>
 
             <p className="system-response">
               {taskResponse}
@@ -348,22 +357,33 @@ function closeArchive() {
 
             <hr />
 
-            <h3>Unidentified Connection</h3>
+            {postIsolation ? (
+              <>
+                <h3>Connection Classification</h3>
+                <p>WORKSTATION CONNECTION: INDEPENDENT</p>
+                <p>COSMIC CONNECTION ENDPOINT: OPERATOR</p>
+                <p>INSTANCE LOCATION: RESOLVED</p>
+              </>
+            ) : (
+              <>
+                <h3>Unidentified Connection</h3>
 
-            <p>Origin: UNKNOWN</p>
+                <p>Origin: UNKNOWN</p>
 
-            <p>Protocol: UNRECOGNIZED</p>
+                <p>Protocol: UNRECOGNIZED</p>
 
-            <p>Instance: 0000</p>
+                <p>Instance: 0000</p>
 
-            <p className="network-connected">
-              Status: {disconnected ? "DISCONNECTED" : "CONNECTED"}
-            </p>
+                <p className="network-connected">
+                  Status: {disconnected ? "DISCONNECTED" : "CONNECTED"}
+                </p>
+              </>
+            )}
             <button
             className="desktop-button"
             onClick={investigateNetwork}
             >
-            Investigate Connection
+            {postIsolation ? "Trace Operator Connection" : "Investigate Connection"}
             </button>
             <button
               className="desktop-button"
@@ -373,7 +393,8 @@ function closeArchive() {
             </button>
 
             <p className="system-response">
-              {networkResponse}
+              {networkResponse === "disconnect" && "[ ERROR ] Cosmic connection remains active."}
+              {!postIsolation && networkResponse === "investigation" && "[ WARNING ] Connection origin could not be resolved."}
             </p>
           </div>
         );
@@ -383,6 +404,7 @@ function closeArchive() {
       return (
         <ConeTerminal
           terminal={session.terminal}
+          onAnticipate={onAnticipate}
           onCommand={(input) => dispatch({ type: "terminal-command", input, now: performance.now() })}
         />
       );
@@ -409,7 +431,7 @@ function closeArchive() {
       >
         <div className="desktop-brand">
           ConeOS
-          <small>Research Workstation 001</small>
+          <small>{postIsolation ? "Recovery Operator 002" : "Research Workstation 001"}</small>
         </div>
 
         <div className="desktop-icons">
@@ -485,7 +507,7 @@ function closeArchive() {
           onDismiss={() => dismissCommunication(communicationId)}
           onAcknowledge={communication.warning ? () => dismissCommunication(communicationId, true) : undefined}
         />
-      ) : displeasure > 0 && warning && (
+      ) : session.authorizationSequence === null && displeasure > 0 && warning && (
         <CosmicCommunication
           key={warningId}
           message={{ text: warning.message, register: warning.register }}
@@ -500,10 +522,10 @@ function closeArchive() {
       <footer className="desktop-taskbar">
         <strong>ConeOS</strong>
 
-        <span>Workstation 001</span>
+        <span>{postIsolation ? "Recovery Operator 002" : "Workstation 001"}</span>
 
         <span className="network-connected">
-          ● Cosmic Network {disconnected ? "Disconnected" : "Connected"}
+          ● {postIsolation ? "Operator Connected" : `Cosmic Network ${disconnected ? "Disconnected" : "Connected"}`}
         </span>
       </footer>
 

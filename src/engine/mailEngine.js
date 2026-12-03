@@ -1,4 +1,5 @@
 import { FRAGMENTS, NULL_ZONE_MAIL_ID } from "./authorizationEngine.js";
+import { DREAD_EVENTS } from "./dreadEngine.js";
 import { COSMIC_EVENTS } from "./cosmicEventEngine.js";
 
 export const MAIL = [
@@ -164,6 +165,34 @@ have you eaten?`,
 ];
 
 const EVENT_MAIL = {
+  [DREAD_EVENTS.RECOVERY]: {
+    id: DREAD_EVENTS.RECOVERY,
+    sender: "ConeOS Recovery System",
+    address: "recovery@coneos.internal",
+    subject: "Endpoint Classification Updated",
+    date: "CURRENT SESSION",
+    body: `Following successful completion of Isolation Protocol NZ-003, the connection endpoint has been reclassified.
+
+Previous classification:
+Research Workstation 001
+
+Current classification:
+Recovery Operator 002
+
+The isolation protocol remains operational.
+
+No corrective action is available.`,
+  },
+  [DREAD_EVENTS.DINNER]: {
+    id: DREAD_EVENTS.DINNER,
+    sender: "Mummy Jaan",
+    address: "INSTANCE_0",
+    subject: "dinner",
+    date: "NOW",
+    cosmic: true,
+    quiet: true,
+    body: "have you eaten, betu?",
+  },
   [COSMIC_EVENTS.NULL_ZONE_COMPLETED]: {
     id: "null-zone-betu",
     sender: "Mummy Jaan",

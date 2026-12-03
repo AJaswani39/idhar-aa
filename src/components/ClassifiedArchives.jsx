@@ -1,3 +1,5 @@
+import AnticipationButton from "./AnticipationButton";
+import { FINAL_REPORT } from "../engine/dreadEngine";
 import CosmicMessage from "./CosmicMessage";
 import {
   CLASSIFIED_DOCUMENTS,
@@ -8,6 +10,9 @@ import "./ClassifiedArchives.css";
 
 function ClassifiedArchives({
   classifiedOpened,
+  postIsolation,
+  reportRead,
+  onAnticipate,
   sealedOpened,
   sealedCorrupted,
   selectedArchive,
@@ -57,6 +62,12 @@ function ClassifiedArchives({
             {document.name}
           </button>
         ))}
+        {postIsolation && (
+          <button className="archive-file" onClick={() => onRead(FINAL_REPORT)}>
+            <span aria-hidden="true">{reportRead ? "✓" : "▤"}</span>
+            {FINAL_REPORT.name}
+          </button>
+        )}
       </div>
 
       <div className="sealed-directory">
@@ -64,13 +75,15 @@ function ClassifiedArchives({
 
         <p>Access expressly prohibited.</p>
 
-        <button
+        <AnticipationButton
+          cue="anticipate-sealed"
+          onAnticipate={onAnticipate}
           className="sealed-file"
           onClick={() => onRead(SEALED_DOCUMENT)}
         >
           {sealedOpened ? "✓" : "⚠"}{" "}
           {SEALED_DOCUMENT.name}
-        </button>
+        </AnticipationButton>
       </div>
 
       {selectedArchive && (

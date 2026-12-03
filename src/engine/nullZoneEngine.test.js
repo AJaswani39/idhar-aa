@@ -4,8 +4,9 @@ import { CLASSIFIED_DOCUMENTS } from "./archiveEngine.js";
 import { COSMIC_ACTIONS } from "./cosmicEngine.js";
 import { COSMIC_EVENTS } from "./cosmicEventEngine.js";
 import { createRunState, GAME_PHASES, reduceGamePhase } from "./gamePhaseEngine.js";
-import { getAvailableMail } from "./mailEngine.js";
-import { getMissionChapters } from "./missionEngine.js";
+import { DREAD_EVENTS, FINAL_REPORT } from "./dreadEngine.js";
+import { getAvailableMail, getUnreadCount } from "./mailEngine.js";
+import { getMissionChapters, getPostIsolationAssessment } from "./missionEngine.js";
 import { ANOMALIES, getNullZoneDelay, NULL_ZONE_RECORDS, NZ_STAGE, SUBSYSTEMS } from "./nullZoneEngine.js";
 import { DOCUMENTS } from "./storyEngine.js";
 
@@ -70,6 +71,8 @@ test("entry requires Chapter III completion and preserves existing run data", ()
 test("maintenance and investigations lead to one reconnection and a completed Chapter IV", () => {
   let run = terminal(authorize(reachChapterThree()), "nullzone --enter");
   const originalScore = run.session.displeasure;
+  assert.equal(getPostIsolationAssessment(run.session), null);
+  assert.equal(act(run, { type: "open-archive", id: FINAL_REPORT.id }), run);
   assert.equal(mission(run).current, "initialize-zone");
   assert.equal(nz(run, "scan-instance"), run);
   assert.equal(nz(run, "read-record", "protocol"), run);
@@ -122,6 +125,29 @@ test("maintenance and investigations lead to one reconnection and a completed Ch
   assert.equal(dead.snapshot.objectivesResolved, 7);
   assert.equal(dead.snapshot.nullZoneRecords.length, 3);
   assert.equal(dead.snapshot.nullZoneCompleted, true);
+  assert.equal(getPostIsolationAssessment(run.session).completed, 0);
+  assert.equal(getAvailableMail(4, run.session.triggeredEvents).filter(({ id }) => id === DREAD_EVENTS.RECOVERY).length, 1);
+
+  run = act(run, { type: "inspect-classification" });
+  run = act(run, { type: "inspect-post-isolation-tasks" });
+  run = act(run, { type: "read-mail", id: DREAD_EVENTS.RECOVERY });
+  assert.equal(getPostIsolationAssessment(run.session).completed, 2);
+  assert.equal(getAvailableMail(4, run.session.triggeredEvents).some(({ id }) => id === DREAD_EVENTS.DINNER), false);
+  run = open(run, FINAL_REPORT.id);
+  assert.equal(getPostIsolationAssessment(run.session).completed, 3);
+  assert.equal(run.session.selectedArchiveId, FINAL_REPORT.id);
+  assert.equal(run.session.displeasure, originalScore);
+  assert.ok(run.session.behavior.messages.includes("final-report"));
+  const read = [DREAD_EVENTS.RECOVERY];
+  const unread = getUnreadCount(4, read, run.session.triggeredEvents);
+  run = act(run, { type: "read-mail", id: DREAD_EVENTS.DINNER });
+  run = open(run, FINAL_REPORT.id);
+  assert.equal(getUnreadCount(4, [...read, DREAD_EVENTS.DINNER], run.session.triggeredEvents), unread - 1);
+  assert.equal(run.session.behavior.messages.filter((id) => id === "final-report").length, 1);
+  assert.equal(getPostIsolationAssessment(run.session).completed, 4);
+  assert.equal(run.session.sealedOpened, false);
+  assert.equal(run.snapshot, null);
+
   const fresh = createRunState(true);
   assert.equal(fresh.session.story.chapter, 1);
   assert.deepEqual(fresh.session.nullZone.recoveredRecords, []);
