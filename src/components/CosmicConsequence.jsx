@@ -1,6 +1,6 @@
 import CosmicMessage from "./CosmicMessage";
 import { GAME_PHASES } from "../engine/gamePhaseEngine";
-import { ENDINGS, SUMMONING_CHOICES } from "../engine/consequenceEngine";
+import { DEEP_BLACK_CALL, ENDINGS, SUMMONING_CHOICES, VENGEANCE_CALL } from "../engine/consequenceEngine";
 import "./CosmicConsequence.css";
 
 export default function CosmicConsequence({ run, onChoose }) {
@@ -12,10 +12,10 @@ export default function CosmicConsequence({ run, onChoose }) {
   const step = phase === GAME_PHASES.CONSEQUENCE && scene >= 0 ? ENDINGS[endingId].steps[scene] : null;
 
   return (
-    <main className={`cosmic-void consequence-screen${summoning ? " consequence-awaiting-choice" : ""}`}>
+    <main data-phase={phase} data-scene={scene} className={`cosmic-void consequence-screen${summoning ? " consequence-awaiting-choice" : ""}`}>
       {visibleVengeance && (
         <div className="summoning-centered">
-          <CosmicMessage register="vengeance">idhar aa.</CosmicMessage>
+          <CosmicMessage communication={VENGEANCE_CALL} />
           {(summoning || fadingChoices) && (
             <div className={`summoning-choices${fadingChoices ? " summoning-choices-exit" : ""}`} role="group" aria-label="Answer the summons">
               <button disabled={fadingChoices} onClick={() => onChoose(SUMMONING_CHOICES.COME_HERE)}>Come here</button>
@@ -24,20 +24,20 @@ export default function CosmicConsequence({ run, onChoose }) {
           )}
         </div>
       )}
-      {deepBlack && <CosmicMessage register="deep-black">IDHAR<br />AA.</CosmicMessage>}
-      {step?.register && (
+      {deepBlack && <CosmicMessage communication={DEEP_BLACK_CALL}>IDHAR<br />AA.</CosmicMessage>}
+      {step?.communication && (
         step.scale !== undefined ? (
           <div className="keenchh-step" style={{ "--keenchh-scale": step.scale }}>
-            <CosmicMessage register={step.register}>
-              <span className="keenchh-progress">{step.text}</span>
+            <CosmicMessage communication={step.communication}>
+              <span className="keenchh-progress">{step.communication.content}</span>
               <span className="keenchh-still">KEENCHH</span>
             </CosmicMessage>
           </div>
         ) : (
-          <CosmicMessage key={scene} register={step.register}>{step.text}</CosmicMessage>
+          <CosmicMessage key={scene} communication={step.communication} />
         )
       )}
-      {step?.text && !step.register && <p className="consequence-report">{step.text}</p>}
+      {step?.text && <p className="consequence-report">{step.text}</p>}
     </main>
   );
 }

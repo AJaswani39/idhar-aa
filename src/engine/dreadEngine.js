@@ -1,3 +1,5 @@
+import { createCommunication } from "./communicationEngine.js";
+
 export const DREAD_EVENTS = {
   RECOVERY: "recovery-classification",
   DINNER: "operator-dinner",
@@ -25,7 +27,7 @@ Return to workstation: NOT AUTHORIZED`,
 export const DREAD_SCENES = {
   silence: [
     { duration: 5000 },
-    { duration: 3200, register: "betu", text: "thak gaye, betu?" },
+    { duration: 3200, communication: createCommunication("false-silence", "thak gaye, betu?", "affection", "betu") },
   ],
   renderer: [
     { duration: 3000, errors: [
@@ -33,9 +35,9 @@ export const DREAD_SCENES = {
       "[ ERROR ] Unable to determine register.",
       "[ ERROR ] Unable to determine severity.",
     ] },
-    { duration: 1300, register: "cosmic-caps", text: "BETU." },
-    { duration: 1300, register: "cosmic", text: "betu." },
-    { duration: 2200, register: "betu", text: "betu." },
+    { duration: 1300, communication: createCommunication("font-anomaly-high", "BETU.", "observation", "cosmic-caps") },
+    { duration: 1300, communication: createCommunication("font-anomaly-mid", "betu.", "observation", "cosmic") },
+    { duration: 2200, communication: createCommunication("font-anomaly-low", "betu.", "observation", "betu") },
   ],
 };
 

@@ -1,5 +1,6 @@
 import { NZ_STAGE } from "../engine/nullZoneEngine";
-import { getMissionChapters, getPostIsolationAssessment, OBJECTIVE_STATUS } from "../engine/missionEngine";
+import { getCommunicationIntegrityMission, getMissionChapters, getPostIsolationAssessment, OBJECTIVE_STATUS } from "../engine/missionEngine";
+import { createCommunication } from "../engine/communicationEngine";
 import CosmicMessage from "./CosmicMessage";
 
 const CHAPTER_NUMERALS = ["I", "II", "III", "IV"];
@@ -49,6 +50,8 @@ function ChapterObjectives({ chapter }) {
   );
 }
 
+const restorationWarning = createCommunication("factory-restoration", "betu, what are you doing?", "observation", "betu");
+
 function RestorationReport() {
   return (
     <div className="restoration-failure">
@@ -56,7 +59,7 @@ function RestorationReport() {
       <p>Unrecognized system dependency.</p>
       <p>Dependency: mummyjaan.exe</p>
       <p>Removal permissions: NONE</p>
-      <CosmicMessage register="betu">betu, what are you doing?</CosmicMessage>
+      <CosmicMessage communication={restorationWarning} />
       <p>CHAPTER II UNLOCKED — Unauthorized Access</p>
     </div>
   );
@@ -65,6 +68,9 @@ function RestorationReport() {
 export default function MissionControl({ session, onRestore, isolated = false }) {
   const chapters = getMissionChapters(session);
   const assessment = getPostIsolationAssessment(session);
+  const integrityMission = getCommunicationIntegrityMission(session);
+  const ready = assessment && assessment.completed === assessment.total &&
+    integrityMission && integrityMission.completed === integrityMission.total;
   const current = chapters.at(-1);
   const complete = current.completed === current.total &&
     (current.number !== 4 || session.nullZone.stage === NZ_STAGE.COMPLETE);
@@ -80,9 +86,12 @@ export default function MissionControl({ session, onRestore, isolated = false })
           {assessment.completed === assessment.total && (
             <div className="archive-complete">
               <p>ASSESSMENT COMPLETE</p>
-              <p>NEXT CHAPTER: INSTANCE 0</p>
+
             </div>
           )}
+          <h3>COSMIC COMMUNICATION INTEGRITY</h3>
+          {ready && <p className="archive-complete">CHAPTER V READY — INSTANCE 0</p>}
+          <ChapterObjectives chapter={integrityMission} />
         </>
       ) : (
         <>

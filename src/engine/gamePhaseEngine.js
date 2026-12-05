@@ -1,3 +1,5 @@
+import { applyRendererFrame, canRestoreRenderer, DIAGNOSTIC_SAMPLES, FAILSAFE_SCENES } from "./rendererEngine.js";
+import { RENDERER_INTEGRITY } from "./communicationEngine.js";
 import { AUDIO_CONTEXT, COSMIC_HARMONICS } from "./cosmicHarmonicRegistry.js";
 import { DREAD_EVENTS, DREAD_SCENES, getDreadScene } from "./dreadEngine.js";
 import { NULL_ZONE_RECORDS, NZ_STAGE, reduceNullZone } from "./nullZoneEngine.js";
@@ -15,6 +17,7 @@ export const GAME_PHASES = {
   PLAYING: "PLAYING",
   NULL_ZONE: "NULL_ZONE",
   DREAD: "DREAD",
+  FAILSAFE: "FAILSAFE",
   COSMIC_SILENCE: "COSMIC_SILENCE",
   COSMIC_VENGEANCE: "COSMIC_VENGEANCE",
   SUMMONING: "SUMMONING",
@@ -34,6 +37,7 @@ export function createRunState(startImmediately = false) {
     endingId: null,
     scene: 0,
     dreadScene: null,
+    failsafeScene: null,
   };
 }
 
@@ -80,7 +84,9 @@ export function getRunAudioContext(run) {
     case PHASE.BOOTING:
     case PHASE.PLAYING:
       return run.session.authorizationSequence || run.session.interventionDeadline !== null
-        ? AUDIO_CONTEXT.SILENT : AUDIO_CONTEXT.GAMEPLAY;
+        ? AUDIO_CONTEXT.SILENT : run.session.renderer.active ? AUDIO_CONTEXT.DIAGNOSTICS : AUDIO_CONTEXT.GAMEPLAY;
+    case PHASE.FAILSAFE:
+      return getFailsafeFrame(run).playHarmonic ? AUDIO_CONTEXT.FAILSAFE : AUDIO_CONTEXT.SILENT;
     case PHASE.DREAD:
       return run.dreadScene === "renderer" ? AUDIO_CONTEXT.RENDERER : AUDIO_CONTEXT.SILENT;
     case PHASE.NULL_ZONE:
@@ -93,8 +99,13 @@ export function getRunAudioContext(run) {
   }
 }
 
+export function getFailsafeFrame(run) {
+  return FAILSAFE_SCENES[run.failsafeScene][run.scene];
+}
+
 export function getSceneDuration(run) {
   switch (run.phase) {
+    case PHASE.FAILSAFE: return getFailsafeFrame(run).duration;
     case PHASE.DREAD: return DREAD_SCENES[run.dreadScene][run.scene].duration;
     case PHASE.COSMIC_SILENCE: return 5000;
     case PHASE.COSMIC_VENGEANCE: return 6000;
@@ -113,7 +124,7 @@ export function reduceGamePhase(run, action) {
     case "boot-complete":
       return run.phase === PHASE.BOOTING ? { ...run, phase: PHASE.PLAYING } : run;
     case "session": {
-      if (run.phase !== PHASE.BOOTING && run.phase !== PHASE.PLAYING && run.phase !== PHASE.DREAD) return run;
+      if (run.phase !== PHASE.BOOTING && run.phase !== PHASE.PLAYING && run.phase !== PHASE.DREAD && run.phase !== PHASE.FAILSAFE) return run;
       if (action.action.type === "anticipate" && run.phase !== PHASE.PLAYING) return run;
       const dreadScene = run.phase === PHASE.PLAYING ? getDreadScene(run.session, action.action) : null;
       if (dreadScene) {
@@ -123,13 +134,21 @@ export function reduceGamePhase(run, action) {
           session: { ...session, dread: { ...session.dread, scenes: [...session.dread.scenes, dreadScene] } },
         };
       }
+      if (action.action.type === "diagnostic-answer" && (run.session.authorizationSequence ||
+          run.session.interventionDeadline !== null)) return run;
+
       const session = reduceCosmicSession(run.session, action.action);
       if (session === run.session) return run;
       if (getCosmicState(session.displeasure) === COSMIC_STATES.COSMIC_SILENCE) {
-        return { ...run, session, phase: PHASE.COSMIC_SILENCE, scene: 0, dreadScene: null, snapshot: captureSnapshot(session, action.action) };
+        return { ...run, session, phase: PHASE.COSMIC_SILENCE, scene: 0, dreadScene: null, failsafeScene: null, snapshot: captureSnapshot(session, action.action) };
       }
 
-      if (run.phase === PHASE.DREAD) return run;
+      if (run.phase === PHASE.DREAD || run.phase === PHASE.FAILSAFE) return run;
+      if (run.phase === PHASE.PLAYING && action.action.type === "diagnostic-answer" &&
+          session.renderer.solved.length === DIAGNOSTIC_SAMPLES.length &&
+          run.session.renderer.solved.length < DIAGNOSTIC_SAMPLES.length) {
+        return enterFailsafe({ ...run, session }, "warning");
+      }
       if (run.phase === PHASE.PLAYING && canEnterNullZone(session, action.action)) {
         return { ...run, phase: PHASE.NULL_ZONE, session: isolateWorkstation(session) };
       }
@@ -154,6 +173,18 @@ export function reduceGamePhase(run, action) {
           },
         },
       };
+    case "investigate-renderer":
+      if (run.phase !== PHASE.PLAYING || run.session.renderer.investigated ||
+          !run.session.triggeredEvents.includes(DREAD_EVENTS.RECOVERY) ||
+          run.session.interventionDeadline !== null || run.session.authorizationSequence) return run;
+      return enterFailsafe(run, "anomaly");
+    case "acknowledge-live-warning":
+      if (run.phase !== PHASE.FAILSAFE || run.failsafeScene !== "warning") return run;
+      return exitFailsafe(run, { warningAcknowledged: true, integrity: RENDERER_INTEGRITY.DEGRADED });
+    case "restore-renderer":
+      if (run.phase !== PHASE.PLAYING || !canRestoreRenderer(run.session.renderer) ||
+          run.session.interventionDeadline !== null || run.session.authorizationSequence) return run;
+      return enterFailsafe(run, "restoration");
     case "summon":
       if (run.phase !== PHASE.SUMMONING || !Object.values(SUMMONING_CHOICES).includes(action.choice)) return run;
       return {
@@ -164,14 +195,37 @@ export function reduceGamePhase(run, action) {
       };
     case "scene-complete":
       return action.phase === run.phase && action.scene === run.scene &&
-        (run.phase !== PHASE.DREAD || action.dreadScene === run.dreadScene) ? advanceScene(run) : run;
+        (run.phase !== PHASE.DREAD || action.dreadScene === run.dreadScene) &&
+        (run.phase !== PHASE.FAILSAFE || (action.failsafeScene === run.failsafeScene && getFailsafeFrame(run).duration !== null))
+        ? advanceScene(run) : run;
     default:
       return run;
   }
 }
 
+function withRenderer(run, renderer) {
+  return { ...run, session: { ...run.session, renderer } };
+}
+
+function enterFailsafe(run, failsafeScene) {
+  const next = { ...run, phase: PHASE.FAILSAFE, failsafeScene, scene: 0 };
+  return withRenderer(next, applyRendererFrame(run.session.renderer, getFailsafeFrame(next)));
+}
+
+function exitFailsafe(run, rendererUpdates) {
+  return withRenderer({ ...run, phase: PHASE.PLAYING, failsafeScene: null, scene: 0 },
+    { ...run.session.renderer, ...rendererUpdates });
+}
+
 function advanceScene(run) {
   switch (run.phase) {
+    case PHASE.FAILSAFE: {
+      const next = { ...run, scene: run.scene + 1 };
+      if (next.scene < FAILSAFE_SCENES[run.failsafeScene].length) {
+        return withRenderer(next, applyRendererFrame(run.session.renderer, getFailsafeFrame(next)));
+      }
+      return exitFailsafe(run, run.failsafeScene === "anomaly" ? { investigated: true } : { restored: true });
+    }
     case PHASE.DREAD:
       return run.scene + 1 < DREAD_SCENES[run.dreadScene].length
         ? { ...run, scene: run.scene + 1 }

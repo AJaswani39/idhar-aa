@@ -1,5 +1,7 @@
 import AnticipationButton from "./AnticipationButton";
 import { DREAD_EVENTS, FINAL_REPORT } from "../engine/dreadEngine";
+import CommunicationDiagnostics from "./CommunicationDiagnostics";
+import { INCIDENT_REPORT } from "../engine/rendererEngine";
 import MissionControl from "./MissionControl";
 import { FRAGMENTS, NULL_ZONE_ARCHIVE_ID } from "../engine/authorizationEngine";
 import ConeTerminal from "./ConeTerminal";
@@ -57,6 +59,10 @@ function CosmicDesktop({
   communicationId,
   anticipationEnabled,
   onPostIsolationInvestigate,
+  onRendererAction,
+  onDiagnosticPlay,
+  onDiagnosticAnswer,
+  onDiagnosticStop,
   dispatch,
   performAction,
   warning,
@@ -71,11 +77,15 @@ function CosmicDesktop({
   const [readMail, setReadMail] = useState([]);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const postIsolation = triggeredEvents.includes(DREAD_EVENTS.RECOVERY);
-  const selectedArchive = [SEALED_DOCUMENT, FINAL_REPORT, ...CLASSIFIED_DOCUMENTS]
+  const selectedArchive = [SEALED_DOCUMENT, FINAL_REPORT, INCIDENT_REPORT, ...CLASSIFIED_DOCUMENTS]
     .find((document) => document.id === selectedArchiveId);
   const anticipate = useCallback((id) => dispatch({ type: "anticipate", id, now: performance.now() }), [dispatch]);
   const onAnticipate = anticipationEnabled ? anticipate : undefined;
-  const availableApplications = story.chapter >= 3 ? [...applications, terminalApplication] : applications;
+  const availableApplications = [
+    ...applications,
+    ...(story.chapter >= 3 ? [terminalApplication] : []),
+    ...(session.renderer.investigated ? [{ id: "diagnostics", name: "Communication Diagnostics", icon: "⌁" }] : []),
+  ];
   const nullZoneDiscovered = triggeredEvents.includes(COSMIC_EVENTS.NULL_ZONE_DISCOVERED);
   const disconnected = session.terminal.reconnectDeadline !== null;
   const communication = BEHAVIOR_MESSAGES[communicationId];
@@ -95,7 +105,14 @@ function CosmicDesktop({
   const dragRef = useRef(null);
   const workspaceRef = useRef(null);
 
+  function closeApplication() {
+    if (activeApp === "diagnostics") dispatch({ type: "close-diagnostics" });
+    setActiveApp(null);
+  }
+
   function openApplication(id) {
+    if (id === "diagnostics") dispatch({ type: "open-diagnostics" });
+    else if (activeApp === "diagnostics") dispatch({ type: "close-diagnostics" });
     if (postIsolation && id === "network") dispatch({ type: "inspect-classification" });
     if (postIsolation && id === "tasks") dispatch({ type: "inspect-post-isolation-tasks" });
     if (id === "files" && archiveOpen && selectedArchiveId === NULL_ZONE_ARCHIVE_ID) {
@@ -233,6 +250,7 @@ function closeArchive() {
       selectedArchive={selectedArchive}
       postIsolation={postIsolation}
       reportRead={session.dread.report}
+      renderer={session.renderer}
       onAnticipate={onAnticipate}
       authorizationAppendix={nullZoneDiscovered && selectedArchiveId === NULL_ZONE_ARCHIVE_ID
         ? `RESEARCH AUTHORIZATION APPENDIX\nAUTHORIZATION FRAGMENT 01: ${FRAGMENTS[0]}`
@@ -393,12 +411,22 @@ function closeArchive() {
               Disconnect Cosmic Network
             </button>
 
+            {postIsolation && !session.renderer.investigated && (
+              <button className="desktop-button" onClick={(event) => onRendererAction("investigate-renderer", event.currentTarget)}>
+                Investigate Renderer Anomaly
+              </button>
+            )}
             <p className="system-response">
               {networkResponse === "disconnect" && "[ ERROR ] Cosmic connection remains active."}
               {!postIsolation && networkResponse === "investigation" && "[ WARNING ] Connection origin could not be resolved."}
             </p>
           </div>
         );
+      case "diagnostics":
+        return <CommunicationDiagnostics renderer={session.renderer} dispatch={dispatch}
+          onRestore={(event) => onRendererAction("restore-renderer", event.currentTarget)}
+          onPlay={onDiagnosticPlay} onStop={onDiagnosticStop} onAnswer={onDiagnosticAnswer}
+          blocked={session.authorizationSequence !== null || session.interventionDeadline !== null} />;
       case "mission":
         return <MissionControl session={session} onRestore={restoreWorkstation} />;
     case "terminal":
@@ -487,14 +515,14 @@ function closeArchive() {
 
               <button
                 className="window-close"
-                onClick={() => setActiveApp(null)}
+                onClick={closeApplication}
                 aria-label="Close application"
               >
                 ×
               </button>
             </header>
 
-            <div className="window-content">
+            <div key={activeApp} className="window-content">
               {renderApplication()}
             </div>
           </section>
@@ -508,10 +536,10 @@ function closeArchive() {
           onDismiss={() => dismissCommunication(communicationId)}
           onAcknowledge={communication.warning ? () => dismissCommunication(communicationId, true) : undefined}
         />
-      ) : session.authorizationSequence === null && displeasure > 0 && warning && (
+      ) : !session.renderer.active && session.authorizationSequence === null && displeasure > 0 && warning && (
         <CosmicCommunication
           key={warningId}
-          message={{ text: warning.message, register: warning.register }}
+          message={warning}
           onAcknowledge={
             session.interventionDeadline === null && !session.behavior.warningsAcknowledged.includes(warningId)
               ? () => dismissCommunication(warningId, true)

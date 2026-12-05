@@ -1,3 +1,4 @@
+import { NULL_ZONE_CALL } from "../engine/nullZoneEngine";
 import { useEffect, useRef, useState } from "react";
 import { ANOMALIES, canMaintainIsolation, NULL_ZONE_RECORDS, NZ_STAGE, SUBSYSTEMS } from "../engine/nullZoneEngine";
 import CosmicMessage from "./CosmicMessage";
@@ -129,7 +130,7 @@ function ReconnectionReport({ stage, onReturn, audioControls }) {
             <p>mummyjaan.exe instance connected.</p>
           )}
           {[STAGE.MESSAGE, STAGE.COMPLETE].includes(stage) && (
-            <CosmicMessage register="betu">mil gaye, betu.</CosmicMessage>
+            <CosmicMessage communication={NULL_ZONE_CALL} />
           )}
         </div>
         {stage === STAGE.COMPLETE && (

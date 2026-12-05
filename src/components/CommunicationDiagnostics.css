@@ -1,0 +1,49 @@
+.diagnostics-status {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.6rem;
+  margin: 0;
+}
+
+.diagnostics-status div, .diagnostics-samples, .diagnostic-history-item {
+  border: 1px solid #455357;
+  padding: 0.65rem;
+}
+
+.communication-diagnostics dd {
+  margin-inline-start: 0;
+  color: #8bc9a8;
+}
+
+.communication-diagnostics details {
+  margin-block: 0.85rem;
+}
+
+.communication-diagnostics summary {
+  cursor: pointer;
+  color: #aabbcc;
+}
+
+.diagnostics-samples {
+  min-width: 0;
+  margin: 0;
+}
+
+.diagnostics-samples select {
+  margin-inline-start: 0.5rem;
+  max-width: 100%;
+  font: inherit;
+  color: inherit;
+  border: 1px solid #455357;
+  background: #171e21;
+}
+
+.diagnostic-answers {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.dread-screen[aria-label="Cosmic Font Renderer"],
+.dread-screen[aria-label="Live harmonic warning"] {
+  padding: 1.25rem;
+}

@@ -1,5 +1,7 @@
 import AnticipationButton from "./AnticipationButton";
+import { INCIDENT_REPORT } from "../engine/rendererEngine";
 import { FINAL_REPORT } from "../engine/dreadEngine";
+import { createCommunication } from "../engine/communicationEngine";
 import CosmicMessage from "./CosmicMessage";
 import {
   CLASSIFIED_DOCUMENTS,
@@ -8,10 +10,13 @@ import {
 
 import "./ClassifiedArchives.css";
 
+const sealedIntervention = createCommunication("sealed-record-intervention", "why are you still looking, betu?", "correction", "cosmic");
+
 function ClassifiedArchives({
   classifiedOpened,
   postIsolation,
   reportRead,
+  renderer,
   onAnticipate,
   sealedOpened,
   sealedCorrupted,
@@ -68,6 +73,12 @@ function ClassifiedArchives({
             {FINAL_REPORT.name}
           </button>
         )}
+        {renderer.investigated && (
+          <button className="archive-file" onClick={() => onRead(INCIDENT_REPORT)}>
+            <span aria-hidden="true">{renderer.reportRead ? "✓" : "▤"}</span>
+            {INCIDENT_REPORT.name}
+          </button>
+        )}
       </div>
 
       <div className="sealed-directory">
@@ -99,9 +110,7 @@ function ClassifiedArchives({
           <h3>{selectedArchive.title}</h3>
 
           {showingSealed && sealedCorrupted ? (
-            <CosmicMessage register="cosmic">
-              why are you still looking, betu?
-            </CosmicMessage>
+            <CosmicMessage communication={sealedIntervention} />
           ) : (
             <div className="archive-document-body">
               {selectedArchive.content}

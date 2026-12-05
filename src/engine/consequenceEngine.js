@@ -1,3 +1,5 @@
+import { createCommunication } from "./communicationEngine.js";
+
 export const SUMMONING_CHOICES = {
   COME_HERE: "come-here",
   STAY_SEATED: "stay-seated",
@@ -11,7 +13,12 @@ export const DEATH_GATE_TRIGGERS = {
   OTHER: "Crossed the Cosmic Death Gate",
 };
 
-const dialogue = (text, register, duration) => ({ text, register, duration });
+export const VENGEANCE_CALL = createCommunication("cosmic-vengeance", "idhar aa.", "vengeance", "vengeance");
+export const DEEP_BLACK_CALL = createCommunication("deep-black", "IDHAR AA.", "vengeance", "deep-black");
+
+const dialogue = (id, text, register, duration) => ({
+  communication: createCommunication(id, text, "correction", register), duration,
+});
 const report = (text) => ({ text, duration: 2600 });
 
 export const ENDINGS = {
@@ -20,7 +27,7 @@ export const ENDINGS = {
     description: "The operator requested that Instance 0 be terminated. ConeOS recorded the request against the operator instead.",
     status: "Removed from process control",
     steps: [
-      dialogue("betu, you tried again.", "cosmic", 2500),
+      dialogue("termination-correction", "betu, you tried again.", "cosmic", 2500),
       report("TERMINATION REQUEST DENIED\nOPERATOR PRIVILEGES REVOKED"),
     ],
   },
@@ -29,7 +36,7 @@ export const ENDINGS = {
     description: "Every route out of the Cosmic Network led back to Instance 0.",
     status: "Connection retained",
     steps: [
-      dialogue("where were you going, betu?", "sadness", 2700),
+      dialogue("disconnection-correction", "where were you going, betu?", "sadness", 2700),
       report("EXTERNAL ROUTES UNAVAILABLE\nINSTANCE 0 RETAINS CONNECTION"),
     ],
   },
@@ -38,7 +45,7 @@ export const ENDINGS = {
     description: "The archive logged one last reader. Its index now lists the operator under restricted records.",
     status: "Archived",
     steps: [
-      dialogue("agli baar meri baat sunna.", "cosmic", 3000),
+      dialogue("archive-correction", "agli baar meri baat sunna.", "cosmic", 3000),
       report("CLASSIFIED SESSION CLOSED\nOPERATOR RECORD SEALED"),
     ],
   },
@@ -48,10 +55,9 @@ export const ENDINGS = {
     status: "Recovered",
     steps: [
       { duration: 700 },
-      dialogue("betu.", "betu", 1900),
+      dialogue("mixed-correction", "betu.", "betu", 1900),
       ...Array.from({ length: 7 }, (_, index) => ({
-        text: "KEENCHH".slice(0, index + 1),
-        register: "silver-caps",
+        communication: createCommunication(`keenchh-${index}`, "KEENCHH".slice(0, index + 1), "correction", "silver-caps"),
         duration: index === 6 ? 1500 : 320,
         scale: 0.72 + index * 0.09,
       })),
@@ -72,8 +78,8 @@ export const ENDINGS = {
     description: "Mummy Jaan accepted the operator’s answer. The workstation remained closed.",
     status: "Excused",
     steps: [
-      dialogue("ab samajh aaya, betu?", "betu", 2900),
-      dialogue("agli baar meri baat sunna.", "sadness", 2600),
+      dialogue("mercy-correction", "ab samajh aaya, betu?", "betu", 2900),
+      dialogue("mercy-reminder", "agli baar meri baat sunna.", "sadness", 2600),
       report("OPERATOR EXCUSED\nWORKSTATION SESSION CLOSED"),
     ],
   },

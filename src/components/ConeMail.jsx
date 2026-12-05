@@ -3,6 +3,7 @@ import {
   getAvailableMail,
   getUnreadCount,
 } from "../engine/mailEngine";
+import { createCommunication } from "../engine/communicationEngine";
 import CosmicMessage from "./CosmicMessage";
 import "./ConeMail.css";
 
@@ -86,9 +87,9 @@ function ConeMail({ chapter, triggeredEvents, readMail, onRead }) {
               <hr />
 
               {selectedMessage.cosmic ? (
-                <CosmicMessage register="betu">
-                  {selectedMessage.body}
-                </CosmicMessage>
+                <CosmicMessage communication={createCommunication(
+                  selectedMessage.id, selectedMessage.body, selectedMessage.intention, "betu"
+                )} />
               ) : (
                 <div className="mail-body">
                   {selectedMessage.body}

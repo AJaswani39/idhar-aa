@@ -1,13 +1,14 @@
 import NullZone from "./components/NullZone";
-import { getNullZoneDelay, NZ_STAGE } from "./engine/nullZoneEngine";
+import { getNullZoneDelay, NULL_ZONE_CALL, NZ_STAGE } from "./engine/nullZoneEngine";
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { DREAD_SCENES } from "./engine/dreadEngine";
 import { AUDIO_CONTEXT } from "./engine/cosmicHarmonicRegistry";
 import { selectGameplayCue } from "./engine/harmonicNarrative";
 import AudioControls from "./components/AudioControls";
 import { createCosmicAudioPlayer, playCosmicCue } from "./engine/soundEngine";
-import { createRunState, GAME_PHASES, getRunAudioContext, getSceneDuration, reduceGamePhase } from "./engine/gamePhaseEngine";
+import { createRunState, GAME_PHASES, getFailsafeFrame, getRunAudioContext, getSceneDuration, reduceGamePhase } from "./engine/gamePhaseEngine";
 import { discoverEnding, readEndings, saveEndings } from "./engine/endingCollection";
+import FailsafeScene from "./components/FailsafeScene";
 import CosmicConsequence from "./components/CosmicConsequence";
 import { EndingCollection, EndingScreen } from "./components/EndingScreens";
 import useCosmicNarrative from "./useCosmicNarrative";
@@ -30,10 +31,12 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, audioCon
   const [run, advance] = useReducer(reduceGamePhase, startImmediately, createRunState);
   const [visibleCount, setVisibleCount] = useState(1);
   const [collectionOpen, setCollectionOpen] = useState(false);
-  const { phase, scene, session, snapshot, endingId, dreadScene } = run;
+  const { phase, scene, session, snapshot, endingId, dreadScene, failsafeScene } = run;
   const dispatch = useCallback((action) => advance({ type: "session", action }), []);
   const booting = phase === GAME_PHASES.BOOTING;
   const desktopReady = phase === GAME_PHASES.PLAYING;
+  const failsafeActive = phase === GAME_PHASES.FAILSAFE;
+  const failsafeFrame = failsafeActive ? getFailsafeFrame(run) : null;
   const dreadActive = phase === GAME_PHASES.DREAD;
   const isolated = phase === GAME_PHASES.NULL_ZONE;
   const zoneStage = session.nullZone.stage;
@@ -48,8 +51,8 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, audioCon
   const focusBeforeDread = useRef(null);
   const dreadOverlay = useRef(null);
   const majorEvent = session.authorizationSequence !== null || session.interventionDeadline !== null;
-  const uiSuspended = isolated || dreadActive;
-  const communicationId = desktopReady && interventionDeadline === null && session.authorizationSequence === null
+  const uiSuspended = isolated || dreadActive || failsafeActive;
+  const communicationId = desktopReady && !session.renderer.active && interventionDeadline === null && session.authorizationSequence === null
     ? behavior.messages[0]
     : undefined;
 
@@ -67,30 +70,53 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, audioCon
   }, [audioMode, audioPlayer, mix.muted, mix.volume]);
 
   useLayoutEffect(() => {
-    if (dreadActive) {
+    if (dreadActive || failsafeActive) {
       dreadOverlay.current?.focus();
     } else if (focusBeforeDread.current) {
-      if (desktopReady) focusBeforeDread.current.focus();
+      if (desktopReady) {
+        const target = focusBeforeDread.current;
+        if (target.isConnected && !target.disabled) target.focus();
+        else document.querySelector(".window-close")?.focus();
+      }
       focusBeforeDread.current = null;
     }
-  }, [desktopReady, dreadActive]);
+  }, [desktopReady, dreadActive, failsafeActive]);
 
   const investigateAfterIsolation = useCallback((target) => {
     focusBeforeDread.current = target;
     dispatch({ type: "post-isolation-investigate" });
   }, [dispatch]);
 
+  const onRendererAction = useCallback((type, target) => {
+    if (target) focusBeforeDread.current = target;
+    advance({ type });
+  }, []);
+
+  const answerDiagnostic = useCallback((action, target) => {
+    focusBeforeDread.current = target;
+    dispatch(action);
+  }, [dispatch]);
+
+  const playDiagnostic = useCallback((id) => {
+    audioPlayer.play(audioContextRef.current, id, { diagnostic: true });
+  }, [audioContextRef, audioPlayer]);
+
+  const failsafeCue = failsafeFrame?.playHarmonic ? failsafeFrame.communication : null;
+  const failsafeHarmonic = failsafeCue?.harmonic;
+  const failsafeEvent = failsafeCue?.eventId;
   const gameplayCue = desktopReady ? selectGameplayCue(session, communicationId) : null;
   const cueId = gameplayCue?.id;
   const cueEvent = gameplayCue?.event;
 
   useEffect(() => {
-    if (audioMode === AUDIO_CONTEXT.PRELUDE) {
+    if (audioMode === AUDIO_CONTEXT.FAILSAFE && failsafeHarmonic) {
+      playCue(failsafeHarmonic, failsafeEvent);
+    } else if (audioMode === AUDIO_CONTEXT.PRELUDE) {
       playCue("VOID_PRELUDE");
     } else if (audioMode === AUDIO_CONTEXT.RENDERER) {
       playCue("ANOMALOUS_CONNECTION");
     } else if (audioMode === AUDIO_CONTEXT.MANIFESTATION && zoneStage === NZ_STAGE.CONNECTED) {
-      playCue("MANIFESTATION");
+      playCue(NULL_ZONE_CALL.harmonic, NULL_ZONE_CALL.eventId);
     }
 
     if (audioMode !== AUDIO_CONTEXT.GAMEPLAY) {
@@ -103,7 +129,7 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, audioCon
       playCue("NORMAL_CONNECTION", `connection-${playedChimeCount.current}`);
     }
     if (cueId) playCue(cueId, cueEvent);
-  }, [audioMode, chimeCount, cueEvent, cueId, playCue, zoneStage]);
+  }, [audioMode, chimeCount, cueEvent, cueId, failsafeEvent, failsafeHarmonic, playCue, zoneStage]);
 
   useEffect(() => {
     if (!booting) return;
@@ -137,9 +163,9 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, audioCon
   const duration = getSceneDuration(run);
   useEffect(() => {
     if (duration === null) return;
-    const timer = setTimeout(() => advance({ type: "scene-complete", phase, scene, dreadScene }), duration);
+    const timer = setTimeout(() => advance({ type: "scene-complete", phase, scene, dreadScene, failsafeScene }), duration);
     return () => clearTimeout(timer);
-  }, [dreadScene, duration, phase, scene]);
+  }, [dreadScene, duration, failsafeScene, phase, scene]);
 
   useEffect(() => {
     if (phase === GAME_PHASES.ENDING) onDiscover(endingId);
@@ -166,7 +192,7 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, audioCon
         </button>
         <button onClick={() => setCollectionOpen(true)}>Ending Collection</button>
         {audioControls}
-        <small>Development Build 0.2.2</small>
+        <small>Development Build 0.2.3</small>
       </main>
     );
   }
@@ -187,7 +213,7 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, audioCon
     return <CosmicConsequence run={run} onChoose={(choice) => advance({ type: "summon", choice })} />;
   }
 
-  if (desktopReady || isolated || dreadActive) {
+  if (desktopReady || isolated || dreadActive || failsafeActive) {
     const frame = dreadActive ? DREAD_SCENES[dreadScene][scene] : null;
     return (
       <>
@@ -197,6 +223,10 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, audioCon
             audioControls={audioControls}
             anticipationEnabled={desktopReady && !majorEvent}
             onPostIsolationInvestigate={investigateAfterIsolation}
+            onRendererAction={onRendererAction}
+            onDiagnosticPlay={playDiagnostic}
+            onDiagnosticAnswer={answerDiagnostic}
+            onDiagnosticStop={audioPlayer.cancel}
             communicationId={communicationId}
             dispatch={dispatch}
             performAction={performAction}
@@ -205,11 +235,15 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, audioCon
             displeasure={displeasure}
           />
         </div>
+        {failsafeFrame && (
+          <FailsafeScene frame={failsafeFrame} sceneType={failsafeScene}
+            focusRef={dreadOverlay} onAcknowledge={() => onRendererAction("acknowledge-live-warning")} />
+        )}
         {frame && (
           <section className={`dread-screen dread-screen--${dreadScene}`} ref={dreadOverlay} tabIndex={-1} aria-label="ConeOS display">
             <div aria-live="polite" aria-atomic="true">
               {frame.errors && frame.errors.map((line) => <p key={line}>{line}</p>)}
-              {frame.text && <CosmicMessage register={frame.register}>{frame.text}</CosmicMessage>}
+              {frame.communication && <CosmicMessage communication={frame.communication} />}
             </div>
           </section>
         )}
@@ -273,12 +307,7 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, audioCon
 
 {displeasure > 0 && warning && (
   <div className="warning-container">
-    <CosmicMessage
-      key={cosmicState}
-      register={warning.register}
-    >
-      {warning.message}
-    </CosmicMessage>
+    <CosmicMessage key={cosmicState} communication={warning} />
   </div>
 )}
         </section>

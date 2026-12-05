@@ -180,3 +180,21 @@ test("preview replay has independent audio and does not consume the narrative ev
   assert.equal(JSON.stringify(run), before);
   assert.equal(selectGameplayCue({ ...run.session, displeasure: 85 }, undefined), null);
 });
+
+test("controlled samples can replay without live authority and cancel when an actual warning takes priority", () => {
+  const { context, voices } = fakeAudio();
+  const player = createCosmicAudioPlayer();
+  assert.equal(player.play(context, "TRITONE_QUIET", { diagnostic: true }), false);
+  player.setMode(AUDIO_CONTEXT.DIAGNOSTICS);
+  assert.equal(playCosmicCue(player, context, "TRITONE_QUIET"), false);
+  assert.equal(player.play(context, "TRITONE_QUIET", { diagnostic: true }), true);
+  assert.equal(player.play(context, "TRITONE_QUIET", { diagnostic: true }), true);
+  assert.ok(voices.slice(0, 2).every((voice) => voice.disconnected));
+  player.setMode(AUDIO_CONTEXT.FAILSAFE);
+  assert.ok(voices.every((voice) => voice.disconnected));
+  assert.equal(player.play(context, "PETRUSHKA", { diagnostic: true }), false);
+  assert.equal(playCosmicCue(player, context, "TRITONE_QUIET", "renderer-live-warning"), true);
+  player.setMode(AUDIO_CONTEXT.SILENT);
+  assert.ok(voices.every((voice) => voice.disconnected));
+  assert.equal(playCosmicCue(player, context, "MAJOR_NINTH", "renderer-corrupted-call"), false);
+});

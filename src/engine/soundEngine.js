@@ -1,3 +1,4 @@
+import { DIAGNOSTIC_SAMPLES } from "./rendererEngine.js";
 import { ARTICULATIONS, AUDIO_CONTEXT, COSMIC_HARMONICS, COSMIC_SOURCE } from "./cosmicHarmonicRegistry.js";
 
 export function midiToFrequency(note) {
@@ -80,6 +81,8 @@ function scheduleVoice(context, bus, cue, frequency, weight, start, onEnd) {
   };
 }
 
+const DIAGNOSTIC_SIGNATURES = new Set(DIAGNOSTIC_SAMPLES.map(({ communication }) => communication.harmonic));
+
 export function createCosmicAudioPlayer({ preview = false } = {}) {
   const active = new Set();
   const emitted = new Set();
@@ -117,13 +120,16 @@ export function createCosmicAudioPlayer({ preview = false } = {}) {
       const entry = COSMIC_HARMONICS[id];
       if (!entry || context?.state !== "running") return false;
 
-      if (!preview) {
+      if (options.diagnostic) {
+        if (preview || mode !== AUDIO_CONTEXT.DIAGNOSTICS || !DIAGNOSTIC_SIGNATURES.has(id) || muted) return false;
+        cancel();
+      } else if (!preview) {
         if (!entry.contexts.includes(mode) || entry.source !== options.source) return false;
-        const key = entry.repetition === "once-per-run" ? id : options.event;
+        const key = entry.repetition === "once-per-run" ? `${mode}:${id}` : options.event;
         if (key && emitted.has(key)) return false;
         if (key) emitted.add(key);
         if (muted) return false;
-        if (entry.priority < 3 && entry.cooldown && context.currentTime < nextHarmonic) return false;
+        if (mode === AUDIO_CONTEXT.GAMEPLAY && entry.priority < 3 && entry.cooldown && context.currentTime < nextHarmonic) return false;
         if ([...active].some((sound) => sound.priority > entry.priority)) return false;
         if ([...active].some((sound) => sound.priority < entry.priority)) cancel();
       } else {
@@ -157,7 +163,7 @@ export function createCosmicAudioPlayer({ preview = false } = {}) {
       }
       active.add(sound);
       nextStart = start + Math.max(...cues.map((cue) => cue.offset + cue.duration));
-      if (entry.cooldown) nextHarmonic = nextStart + entry.cooldown / 1000;
+      if (mode === AUDIO_CONTEXT.GAMEPLAY && entry.cooldown && !options.diagnostic) nextHarmonic = nextStart + entry.cooldown / 1000;
       return true;
     },
     cancel,

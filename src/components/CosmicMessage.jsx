@@ -1,9 +1,9 @@
 import "./CosmicMessage.css";
 
-function CosmicMessage({ register = "betu", children }) {
+function CosmicMessage({ communication, children }) {
   return (
-    <div className={`cosmic-font cosmic-font--${register}`}>
-      {children}
+    <div className={`cosmic-font cosmic-font--${communication.renderedRegister}`}>
+      {children ?? communication.content}
     </div>
   );
 }

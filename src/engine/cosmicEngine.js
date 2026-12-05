@@ -1,3 +1,5 @@
+import { createCommunication } from "./communicationEngine.js";
+
 export const COSMIC_STATES = {
   BETU: "BETU",
   OBSERVING: "OBSERVING",
@@ -37,27 +39,9 @@ export const COSMIC_ACTIONS = {
 };
 
 export const COSMIC_WARNINGS = {
-  BETU: {
-    register: "betu",
-    message: "hello, betu.",
-  },
-  OBSERVING: {
-    register: "betu",
-    message: "kya kar rahe ho, betu?",
-  },
-  SUSPICIOUS: {
-    register: "cosmic",
-    message: "rehne do.",
-  },
-  EXASPERATED: {
-    register: "exasperation",
-    message: "bas karo.",
-    audio: "TRITONE_QUIET",
-  },
-  COSMIC_CAPS_LOCK: {
-    register: "cosmic-caps",
-    message: "BETU. BAS.",
-    audio: "ASCENDING_TRITONES",
-  },
+  BETU: createCommunication("warning-BETU", "hello, betu.", "observation", "betu"),
+  OBSERVING: createCommunication("warning-OBSERVING", "kya kar rahe ho, betu?", "observation", "betu"),
+  SUSPICIOUS: createCommunication("warning-SUSPICIOUS", "rehne do.", "correction", "cosmic"),
+  EXASPERATED: createCommunication("warning-EXASPERATED", "bas karo.", "warning", "exasperation"),
+  COSMIC_CAPS_LOCK: createCommunication("warning-COSMIC_CAPS_LOCK", "BETU. BAS.", "escalatingWrath", "cosmic-caps"),
 };
-

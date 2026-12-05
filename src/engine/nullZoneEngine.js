@@ -1,3 +1,7 @@
+import { createCommunication } from "./communicationEngine.js";
+
+export const NULL_ZONE_CALL = createCommunication("null-zone-reconnection", "mil gaye, betu.", "manifestation", "betu");
+
 export const NULL_ZONE_RECORDS = [
   {
     id: "protocol",

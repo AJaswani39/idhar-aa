@@ -4,7 +4,7 @@ export default function CosmicCommunication({ message, onAcknowledge, onDismiss 
   return (
     <aside className={`desktop-cosmic-warning cosmic-communication${onDismiss ? " is-unsolicited" : ""}`} aria-label="Cosmic communication">
       <div aria-live="polite" aria-atomic="true">
-        <CosmicMessage register={message.register}>{message.text}</CosmicMessage>
+        <CosmicMessage communication={message} />
       </div>
       {(onAcknowledge || onDismiss) && (
         <div className="cosmic-communication-actions">

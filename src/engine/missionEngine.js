@@ -1,3 +1,4 @@
+import { DIAGNOSTIC_SAMPLES } from "./rendererEngine.js";
 import { DREAD_EVENTS } from "./dreadEngine.js";
 import { ANOMALIES, canMaintainIsolation, NULL_ZONE_RECORDS, NZ_STAGE, SUBSYSTEMS } from "./nullZoneEngine.js";
 import { CLASSIFIED_DOCUMENTS } from "./archiveEngine.js";
@@ -112,5 +113,25 @@ export function getPostIsolationAssessment(session) {
     objective("correspondence", "Review new recovery correspondence", dinnerRead ? COMPLETED : recoveryRead ? IN_PROGRESS : AVAILABLE,
       recoveryRead ? "Review the new correspondence in ConeMail after consulting the final session report." :
         "Check ConeMail for the endpoint classification update."),
+  ]);
+}
+
+export function getCommunicationIntegrityMission(session) {
+  if (!session.triggeredEvents.includes(DREAD_EVENTS.RECOVERY)) return null;
+  const renderer = session.renderer;
+  const readyToRestore = renderer.reportRead && renderer.warningAcknowledged;
+  return chapter(4, "Cosmic Communication Integrity", "Compare ConeOS typography with the independent harmonic channel.", [
+    objective("renderer-anomaly", "Investigate the renderer anomaly", renderer.investigated ? COMPLETED : AVAILABLE,
+      "Select Investigate Renderer Anomaly in Network Manager."),
+    objective("incident-069", "Recover Incident Report 069", renderer.reportRead ? COMPLETED : renderer.investigated ? AVAILABLE : LOCKED,
+      "Read COSMIC_RENDERER_INCIDENT_069.log in File Explorer → COSMIC_NETWORK."),
+    objective("open-diagnostics", "Open Communication Diagnostics", renderer.opened ? COMPLETED : renderer.investigated ? AVAILABLE : LOCKED,
+      "Open Communication Diagnostics from the ConeOS desktop."),
+    objective("verify-harmonics", "Verify harmonic channel integrity", renderer.verified ? COMPLETED : renderer.opened ? AVAILABLE : LOCKED,
+      "Use Verify Harmonic Channel in Communication Diagnostics."),
+    collection("diagnostic-samples", "Complete three diagnostic samples", renderer.solved.length, DIAGNOSTIC_SAMPLES.length,
+      "Compare each displayed register with its harmonic evidence. Text interpretations are available.", renderer.verified),
+    objective("restore-renderer", "Restore the Cosmic Font Renderer", renderer.restored ? COMPLETED : readyToRestore ? AVAILABLE : LOCKED,
+      "Acknowledge the live warning and restore the renderer in Communication Diagnostics."),
   ]);
 }

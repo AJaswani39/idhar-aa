@@ -1,3 +1,4 @@
+import { createRendererState, INCIDENT_REPORT, reduceRenderer } from "./rendererEngine.js";
 import { createDreadState, DREAD_EVENTS, FINAL_REPORT, inspectDread } from "./dreadEngine.js";
 import { createNullZoneState } from "./nullZoneEngine.js";
 import {
@@ -50,6 +51,7 @@ export function createCosmicSession() {
   return {
     displeasure: 0,
     dread: createDreadState(),
+    renderer: createRendererState(),
     story: createStoryState(),
     nullZone: createNullZoneState(),
     classifiedOpened: [],
@@ -84,6 +86,13 @@ export function reduceCosmicSession(state, action) {
 
 function applySessionAction(state, action) {
   switch (action.type) {
+    case "open-diagnostics":
+    case "close-diagnostics":
+    case "verify-harmonic-channel":
+    case "diagnostic-answer": {
+      const renderer = reduceRenderer(state.renderer, action);
+      return renderer === state.renderer ? state : { ...state, renderer };
+    }
     case "displeasure": {
       const change = action.change === COSMIC_ACTIONS.APOLOGIZE ? getApologyChange(state.behavior) : action.change;
       const displeasure = updateDispleasure(state.displeasure, change);
@@ -271,6 +280,10 @@ function runTerminalCommand(state, { input, now }) {
 function openArchive(state, { id, now }) {
   if (state.story.chapter < 2) return state;
 
+  if (id === INCIDENT_REPORT.id) {
+    if (!state.renderer.investigated) return state;
+    return { ...state, selectedArchiveId: id, renderer: { ...state.renderer, reportRead: true } };
+  }
   if (id === FINAL_REPORT.id) {
     const inspected = inspectDread(state, "report");
     if (!inspected.dread.report) return state;
