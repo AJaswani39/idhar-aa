@@ -9,6 +9,11 @@ export default function AudioControls({ mix, onChange }) {
           onChange={(event) => onChange({ ...mix, volume: Number(event.target.value) / 100 })} />
       </label>
       <label>
+        Cosmic volume
+        <input type="range" min="0" max="100" value={Math.round(mix.cosmic * 100)}
+          onChange={(event) => onChange({ ...mix, cosmic: Number(event.target.value) / 100 })} />
+      </label>
+      <label>
         <input type="checkbox" checked={mix.muted}
           onChange={(event) => onChange({ ...mix, muted: event.target.checked })} />
         Mute

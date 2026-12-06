@@ -1,0 +1,18 @@
+.cone-tunes { display: grid; gap: 1rem; min-width: 0; }
+.cone-tunes h2, .cone-tunes h3, .cone-tunes p { margin: 0.3rem 0; }
+.cone-tunes-status { min-height: 1.5em; color: #a5b5b8; }
+.cone-tunes-status[data-interruption="HOLD"],
+.cone-tunes-status[data-interruption="STOP"],
+.cone-tunes-status[data-interruption="PAUSE"] { color: #ffb586; }
+.cone-tunes-progress { display: grid; gap: 0.3rem; margin-block: 0.8rem; }
+.cone-tunes-progress > span { display: flex; justify-content: space-between; flex-wrap: wrap; }
+.cone-tunes input { accent-color: #66bb88; }
+.cone-tunes-buttons { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+.cone-tunes-buttons button[aria-pressed="true"],
+.cone-tunes button[aria-current="true"] { border-color: #86d3a9; color: #b4f7cb; }
+.cone-tunes-volume { display: flex; align-items: center; gap: 0.7rem; margin-block: 0.65rem; }
+.cone-tunes ul { display: grid; gap: 0.5rem; padding: 0; list-style: none; }
+.cone-tunes li { padding: 0.45rem; border: 1px solid #34484a; }
+.cone-tunes li small { display: inline-block; margin-inline: 0.5rem; color: #a5b5b8; }
+.cone-tunes li p { font-size: 0.85rem; }
+.cone-tunes-taskbar { max-width: 100%; white-space: normal; }

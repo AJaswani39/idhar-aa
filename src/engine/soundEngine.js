@@ -83,7 +83,7 @@ function scheduleVoice(context, bus, cue, frequency, weight, start, onEnd) {
 
 const DIAGNOSTIC_SIGNATURES = new Set(DIAGNOSTIC_SAMPLES.map(({ communication }) => communication.harmonic));
 
-export function createCosmicAudioPlayer({ preview = false } = {}) {
+export function createCosmicAudioPlayer({ preview = false, mixer } = {}) {
   const active = new Set();
   const emitted = new Set();
   let mode = AUDIO_CONTEXT.SILENT;
@@ -95,7 +95,10 @@ export function createCosmicAudioPlayer({ preview = false } = {}) {
   let busContext;
 
   function cancel() {
-    for (const sound of active) sound.stops.forEach((stop) => stop());
+    for (const sound of active) {
+      sound.stops.forEach((stop) => stop());
+      sound.release?.();
+    }
     active.clear();
     nextStart = 0;
   }
@@ -112,7 +115,7 @@ export function createCosmicAudioPlayer({ preview = false } = {}) {
     },
     setMix(level, isMuted) {
       volume = Math.max(0, Math.min(1, level));
-      if (isMuted && !muted) cancel();
+      if (isMuted && !muted && !mixer) cancel();
       muted = isMuted;
       updateGain();
     },
@@ -128,7 +131,7 @@ export function createCosmicAudioPlayer({ preview = false } = {}) {
         const key = entry.repetition === "once-per-run" ? `${mode}:${id}` : options.event;
         if (key && emitted.has(key)) return false;
         if (key) emitted.add(key);
-        if (muted) return false;
+        if (muted && (!mixer || !options.onAccepted)) return false;
         if (mode === AUDIO_CONTEXT.GAMEPLAY && entry.priority < 3 && entry.cooldown && context.currentTime < nextHarmonic) return false;
         if ([...active].some((sound) => sound.priority > entry.priority)) return false;
         if ([...active].some((sound) => sound.priority < entry.priority)) cancel();
@@ -136,7 +139,7 @@ export function createCosmicAudioPlayer({ preview = false } = {}) {
         cancel();
       }
 
-      if (busContext !== context) {
+      if (!mixer && busContext !== context) {
         cancel();
         bus?.disconnect();
         busContext = context;
@@ -145,24 +148,38 @@ export function createCosmicAudioPlayer({ preview = false } = {}) {
         updateGain();
       }
 
+      const output = mixer
+        ? mixer.bus(context, mode === AUDIO_CONTEXT.PRELUDE ? "cinematic" :
+          entry.source === COSMIC_SOURCE ? "cosmic" : "system")
+        : bus;
       const tunable = mode !== AUDIO_CONTEXT.PRELUDE;
       const cues = getHarmonicPlan(entry, preview ? options : tunable
         ? { semitones: options.semitones, octave: options.octave }
         : {});
       const start = Math.max(context.currentTime, nextStart);
-      let remaining = cues.reduce((count, cue) => count + cue.frequencies.length * cue.partials.length, 0);
-      const sound = { priority: entry.priority, stops: [] };
-      for (const cue of cues) {
-        for (const frequency of cue.frequencies) {
-          for (const [multiple, weight] of cue.partials) {
-            sound.stops.push(scheduleVoice(context, bus, cue, frequency * multiple, weight, start + cue.offset, () => {
-              if (--remaining === 0) active.delete(sound);
-            }));
+      const end = start + Math.max(...cues.map((cue) => cue.offset + cue.duration));
+      const sound = { priority: entry.priority, stops: [], release: options.onAccepted?.(entry) };
+      const finish = () => {
+        active.delete(sound);
+        sound.release?.();
+      };
+      if (muted) {
+        const timer = setTimeout(finish, (end - context.currentTime) * 1000);
+        sound.stops.push(() => clearTimeout(timer));
+      } else {
+        let remaining = cues.reduce((count, cue) => count + cue.frequencies.length * cue.partials.length, 0);
+        for (const cue of cues) {
+          for (const frequency of cue.frequencies) {
+            for (const [multiple, weight] of cue.partials) {
+              sound.stops.push(scheduleVoice(context, output, cue, frequency * multiple, weight, start + cue.offset, () => {
+                if (--remaining === 0) finish();
+              }));
+            }
           }
         }
       }
       active.add(sound);
-      nextStart = start + Math.max(...cues.map((cue) => cue.offset + cue.duration));
+      nextStart = end;
       if (mode === AUDIO_CONTEXT.GAMEPLAY && entry.cooldown && !options.diagnostic) nextHarmonic = nextStart + entry.cooldown / 1000;
       return true;
     },
@@ -176,9 +193,9 @@ export function createCosmicAudioPlayer({ preview = false } = {}) {
   };
 }
 
-export function playCosmicCue(player, context, id, event = id) {
+export function playCosmicCue(player, context, id, event = id, onAccepted) {
   return player.play(context, id, {
-    event,
+    event, onAccepted,
     source: COSMIC_HARMONICS[id]?.source ?? COSMIC_SOURCE,
   });
 }

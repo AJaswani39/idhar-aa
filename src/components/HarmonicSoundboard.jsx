@@ -1,10 +1,19 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ARTICULATIONS, COSMIC_HARMONICS } from "../engine/cosmicHarmonicRegistry";
 import { createCosmicAudioPlayer, getHarmonicPlan } from "../engine/soundEngine";
+import { createAudioMixer, DEFAULT_MIX } from "../engine/audioMixer";
+import { createMusicPlayer } from "../engine/musicPlayer";
+import { SOUNDTRACK, tritonefinity, TRITONE_TEMPOS } from "../engine/soundtrackRegistry";
 import AudioControls from "./AudioControls";
 import "./HarmonicSoundboard.css";
 
 const entries = Object.values(COSMIC_HARMONICS);
+const tempoPreviews = TRITONE_TEMPOS.map((bpm) => {
+  const source = tritonefinity(undefined, bpm);
+  return { id: `tempo-${bpm}`, title: `Tritonefinity · ${bpm} BPM`, unlock: {},
+    source, duration: source.duration, playbackType: "procedural" };
+});
+
 const pitchNames = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
 const noteName = (midi) => pitchNames[midi % 12] + (Math.floor(midi / 12) - 1);
 
@@ -14,9 +23,15 @@ export default function HarmonicSoundboard() {
   const [octave, setOctave] = useState(0);
   const [articulation, setArticulation] = useState("");
   const [voicing, setVoicing] = useState("canonical");
-  const [mix, setMix] = useState({ volume: 0.7, muted: false });
+  const [mix, setMix] = useState({ ...DEFAULT_MIX, volume: 0.7 });
   const [status, setStatus] = useState("");
-  const [player] = useState(() => createCosmicAudioPlayer({ preview: true }));
+  const [tempo, setTempo] = useState(83);
+  const [mixer] = useState(createAudioMixer);
+  const [player] = useState(() => createCosmicAudioPlayer({ preview: true, mixer }));
+  const [music] = useState(() => createMusicPlayer({
+    mixer, enableAudio: getContext, tracks: [SOUNDTRACK[0], ...tempoPreviews], cancelAudio: player.cancel,
+  }));
+  const playback = useSyncExternalStore(music.subscribe, music.getSnapshot);
   const contextRef = useRef(null);
   const request = useRef(0);
   const entry = COSMIC_HARMONICS[id];
@@ -26,24 +41,33 @@ export default function HarmonicSoundboard() {
 
   useEffect(() => () => {
     request.current += 1;
+    music.dispose();
     player.dispose();
+    mixer.dispose();
     contextRef.current?.close().catch(() => {});
     contextRef.current = null;
-  }, [player]);
+  }, [mixer, music, player]);
 
-  function changeMix(next) {
-    player.setMix(next.volume, next.muted);
-    setMix(next);
+  useEffect(() => {
+    mixer.setMix(mix);
+    player.setMix(1, mix.muted);
+  }, [mix, mixer, player]);
+
+  async function getContext() {
+    contextRef.current ??= new AudioContext();
+    await contextRef.current.resume();
+    return contextRef.current;
   }
 
   async function play() {
     const attempt = ++request.current;
-    player.setMix(mix.volume, mix.muted);
     try {
-      contextRef.current ??= new AudioContext();
-      const context = contextRef.current;
-      await context.resume();
+      const context = await getContext();
       if (request.current !== attempt) return;
+      if (mix.muted) {
+        setStatus("Master audio is muted.");
+        return;
+      }
       const played = player.play(context, id, options);
       setStatus(played ? `Preview started: ${entry.name}` : "Browser audio is unavailable.");
     } catch {
@@ -53,8 +77,14 @@ export default function HarmonicSoundboard() {
 
   function stop() {
     request.current += 1;
-    player.cancel();
+    music.interrupt("stop-all", "SILENCE");
+    music.release("stop-all");
+    resumePreview();
     setStatus("Audio stopped.");
+  }
+
+  function resumePreview() {
+    for (const mode of ["DUCK", "PAUSE", "HOLD"]) music.release(mode);
   }
 
   return (
@@ -119,9 +149,34 @@ export default function HarmonicSoundboard() {
         <div className="soundboard-play">
           <button onClick={play}>Play preview</button>
           <button onClick={stop}>Stop All Audio</button>
-          <AudioControls mix={mix} onChange={changeMix} />
+          <AudioControls mix={mix} onChange={setMix} />
         </div>
         <p role="status">{status}</p>
+      </section>
+      <section className="soundboard-panel" aria-label="Music bus and interruptions">
+        <h2>Music bus and interruptions</h2>
+        <div className="soundboard-play">
+          <button onClick={() => music.play(SOUNDTRACK[0])}>Play ConeOS Theme</button>
+          <label>
+            Tritonefinity tempo stage
+            <select value={tempo} onChange={(event) => setTempo(Number(event.target.value))}>
+              {TRITONE_TEMPOS.map((bpm) => <option key={bpm} value={bpm}>{bpm} BPM</option>)}
+            </select>
+          </label>
+          <button onClick={() => music.play(tempoPreviews.find((track) => track.id === `tempo-${tempo}`))}>Play tempo stage</button>
+          <label>
+            Music volume
+            <input type="range" min="0" max="100" value={Math.round(mix.music * 100)}
+              onChange={(event) => setMix({ ...mix, music: Number(event.target.value) / 100 })} />
+          </label>
+        </div>
+        <div className="soundboard-play">
+          <button onClick={() => music.interrupt("DUCK", "DUCK")}>Duck</button>
+          <button onClick={() => music.interrupt("PAUSE", "PAUSE")}>Pause</button>
+          <button onClick={() => music.interrupt("HOLD", "HOLD")}>Hold</button>
+          <button onClick={resumePreview}>Resume / Release</button>
+        </div>
+        <p role="status">{playback.status?.[0] ?? (playback.playing ? `Playing ${playback.track.title}` : "Idle")}</p>
       </section>
     </main>
   );

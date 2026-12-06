@@ -1,9 +1,12 @@
 import NullZone from "./components/NullZone";
 import { getNullZoneDelay, NULL_ZONE_CALL, NZ_STAGE } from "./engine/nullZoneEngine";
-import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { DREAD_SCENES } from "./engine/dreadEngine";
 import { AUDIO_CONTEXT } from "./engine/cosmicHarmonicRegistry";
 import { selectGameplayCue } from "./engine/harmonicNarrative";
+import { createAudioMixer, DEFAULT_MIX } from "./engine/audioMixer";
+import { createMusicPlayer, harmonicInterruption } from "./engine/musicPlayer";
+import { createCommunication } from "./engine/communicationEngine";
 import AudioControls from "./components/AudioControls";
 import { createCosmicAudioPlayer, playCosmicCue } from "./engine/soundEngine";
 import { createRunState, GAME_PHASES, getFailsafeFrame, getRunAudioContext, getSceneDuration, reduceGamePhase } from "./engine/gamePhaseEngine";
@@ -16,6 +19,7 @@ import "./App.css";
 import CosmicMessage from "./components/CosmicMessage";
 import CosmicDesktop from "./components/CosmicDesktop";
 import {  getCosmicState, COSMIC_ACTIONS, COSMIC_WARNINGS} from "./engine/cosmicEngine";
+const musicGreeting = createCommunication("conetunes-greeting", "kya sun rahe ho, betu?", "recognition", "betu");
 const bootMessages = [
   "[ OK ] Initializing ConeOS...",
   "[ OK ] Loading system resources...",
@@ -27,7 +31,7 @@ const bootMessages = [
   "mummyjaan.exe instance connected."
 ];
 
-function GameRun({ startImmediately, audioContextRef, enableAudio, mix, audioControls, discovered, onDiscover, onNewGame, onTitle }) {
+function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicVolume, audioControls, discovered, onDiscover, onNewGame, onTitle }) {
   const [run, advance] = useReducer(reduceGamePhase, startImmediately, createRunState);
   const [visibleCount, setVisibleCount] = useState(1);
   const [collectionOpen, setCollectionOpen] = useState(false);
@@ -46,7 +50,12 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, audioCon
   const pastDeathGate = snapshot !== null;
   const warning = COSMIC_WARNINGS[cosmicState];
   const audioMode = getRunAudioContext(run);
-  const [audioPlayer] = useState(createCosmicAudioPlayer);
+  const [mixer] = useState(createAudioMixer);
+  const [audioPlayer] = useState(() => createCosmicAudioPlayer({ mixer }));
+  const [music] = useState(() => createMusicPlayer({ mixer, enableAudio, cancelAudio: audioPlayer.cancel }));
+  const heardMusic = useSyncExternalStore(music.subscribe, () => music.getSnapshot().playing);
+  const greetingSeen = useRef(false);
+  const [greetingOpen, setGreetingOpen] = useState(false);
   const playedChimeCount = useRef(0);
   const focusBeforeDread = useRef(null);
   const dreadOverlay = useRef(null);
@@ -59,15 +68,43 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, audioCon
   useCosmicNarrative({ session, dispatch, cosmicSilence: pastDeathGate || uiSuspended, communicationId });
 
   const playCue = useCallback((signature, event) => {
-    playCosmicCue(audioPlayer, audioContextRef.current, signature, event);
-  }, [audioContextRef, audioPlayer]);
+    const key = event ?? signature;
+    const onAccepted = audioMode === AUDIO_CONTEXT.GAMEPLAY && desktopReady ? (entry) => {
+      const interruption = harmonicInterruption(entry);
+      music.interrupt(key, interruption);
+      if (interruption !== "HOLD") return () => music.release(key);
+      const sounding = Symbol(key);
+      music.interrupt(sounding, "PAUSE");
+      return () => music.release(sounding);
+    } : undefined;
+    return playCosmicCue(audioPlayer, audioContextRef.current, signature, event, onAccepted);
+  }, [audioContextRef, audioPlayer, audioMode, desktopReady, music]);
 
-  useLayoutEffect(() => () => audioPlayer.dispose(), [audioPlayer]);
+  useLayoutEffect(() => () => {
+    music.dispose();
+    audioPlayer.dispose();
+    mixer.dispose();
+  }, [audioPlayer, mixer, music]);
 
   useLayoutEffect(() => {
+    mixer.setMix(mix);
+    audioPlayer.setMix(1, mix.muted);
+  }, [audioPlayer, mixer, mix]);
+
+  useLayoutEffect(() => {
+    if (audioMode === AUDIO_CONTEXT.SILENT) music.interrupt("phase", "SILENCE");
+    else if (!desktopReady || audioMode !== AUDIO_CONTEXT.GAMEPLAY) {
+      music.requiresPlay();
+      music.interrupt("phase", "PAUSE");
+    } else music.release("phase");
     audioPlayer.setMode(audioMode);
-    audioPlayer.setMix(mix.volume, mix.muted);
-  }, [audioMode, audioPlayer, mix.muted, mix.volume]);
+  }, [audioMode, audioPlayer, desktopReady, music]);
+
+  useEffect(() => { music.setLibrary(session); }, [music, session]);
+
+  useLayoutEffect(() => {
+    if (!behavior.messages.includes("sealed-directive")) music.release("sealed-directive");
+  }, [behavior.messages, music]);
 
   useLayoutEffect(() => {
     if (dreadActive || failsafeActive) {
@@ -160,6 +197,50 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, audioCon
     return () => clearTimeout(timer);
   }, [isolated, zoneStage]);
 
+  const greetingEligible = desktopReady && audioMode === AUDIO_CONTEXT.GAMEPLAY && !collectionOpen &&
+    !communicationId && !cueId && !(displeasure > 0 && warning);
+  const showGreeting = greetingEligible && greetingOpen;
+  const dismissGreeting = useCallback(() => setGreetingOpen(false), []);
+
+  useEffect(() => {
+    if (!greetingEligible || !heardMusic || greetingSeen.current) return;
+    const timer = setTimeout(() => {
+      const playback = music.getSnapshot();
+      if (!playback.playing || !playback.manualStart || playback.mode || greetingSeen.current) return;
+      if (!playCue(musicGreeting.harmonic, musicGreeting.eventId)) return;
+      greetingSeen.current = true;
+      setGreetingOpen(true);
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [greetingEligible, heardMusic, music, playCue]);
+
+  useEffect(() => {
+    if (!greetingOpen) return;
+    if (!greetingEligible) {
+      const timer = setTimeout(dismissGreeting, 0);
+      return () => clearTimeout(timer);
+    }
+    music.interrupt("greeting-display", "DUCK");
+    const timer = setTimeout(dismissGreeting, 4000);
+    return () => {
+      clearTimeout(timer);
+      music.release("greeting-display");
+    };
+  }, [dismissGreeting, greetingEligible, greetingOpen, music]);
+
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    window.render_game_to_text = () => {
+      const playback = music.getSnapshot();
+      return JSON.stringify({
+        phase, chapter: session.story.chapter, zoneStage, communication: showGreeting ? musicGreeting.content : communicationId,
+        audioMode, track: playback.track?.title, playing: playback.playing, position: playback.position,
+        interruption: playback.mode,
+      });
+    };
+    return () => { delete window.render_game_to_text; };
+  }, [audioMode, communicationId, music, phase, session.story.chapter, showGreeting, zoneStage]);
+
   const duration = getSceneDuration(run);
   useEffect(() => {
     if (duration === null) return;
@@ -192,7 +273,7 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, audioCon
         </button>
         <button onClick={() => setCollectionOpen(true)}>Ending Collection</button>
         {audioControls}
-        <small>Development Build 0.2.3</small>
+        <small>Development Build 0.2.4</small>
       </main>
     );
   }
@@ -221,6 +302,11 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, audioCon
           <CosmicDesktop
             session={session}
             audioControls={audioControls}
+            music={music}
+            mix={mix}
+            onMusicVolume={onMusicVolume}
+            musicCommunication={showGreeting ? musicGreeting : null}
+            onDismissMusicCommunication={dismissGreeting}
             anticipationEnabled={desktopReady && !majorEvent}
             onPostIsolationInvestigate={investigateAfterIsolation}
             onRendererAction={onRendererAction}
@@ -318,7 +404,7 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, audioCon
 
 export default function App() {
   const [run, setRun] = useState({ id: 0, startImmediately: false });
-  const [mix, setMix] = useState({ volume: 1, muted: false });
+  const [mix, setMix] = useState(DEFAULT_MIX);
   const [discovered, setDiscovered] = useState(() => readEndings());
   const audioContextRef = useRef(null);
 
@@ -335,14 +421,15 @@ export default function App() {
     setDiscovered((previous) => discoverEnding(previous, id));
   }, []);
 
-  function enableAudio() {
+  const enableAudio = useCallback(async () => {
     try {
       audioContextRef.current ??= new AudioContext();
-      audioContextRef.current.resume().catch(console.warn);
+      await audioContextRef.current.resume();
+      return audioContextRef.current;
     } catch (error) {
       console.warn("Audio unavailable:", error);
     }
-  }
+  }, []);
 
   function startFresh(startImmediately) {
     if (startImmediately) enableAudio();
@@ -356,6 +443,9 @@ export default function App() {
       audioContextRef={audioContextRef}
       enableAudio={enableAudio}
       mix={mix}
+      onMusicVolume={(music, muted) => setMix((current) => ({
+        ...current, music: music ?? current.music, muted: muted ?? current.muted,
+      }))}
       audioControls={<AudioControls mix={mix} onChange={setMix} />}
       discovered={discovered}
       onDiscover={onDiscover}

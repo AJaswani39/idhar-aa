@@ -1,3 +1,4 @@
+import ConeTunes, { ConeTunesTaskbar } from "./ConeTunes";
 import AnticipationButton from "./AnticipationButton";
 import { DREAD_EVENTS, FINAL_REPORT } from "../engine/dreadEngine";
 import CommunicationDiagnostics from "./CommunicationDiagnostics";
@@ -24,6 +25,7 @@ import {
 } from "../engine/archiveEngine";
 
 const applications = [
+  { id: "music", name: "ConeTunes", icon: "♫" },
   {
     id: "files",
     name: "File Explorer",
@@ -56,6 +58,7 @@ const terminalApplication = { id: "terminal", name: "ConeOS Terminal", icon: "�
 function CosmicDesktop({
   session,
   audioControls,
+  music, mix, onMusicVolume, musicCommunication, onDismissMusicCommunication,
   communicationId,
   anticipationEnabled,
   onPostIsolationInvestigate,
@@ -240,6 +243,8 @@ function closeArchive() {
 }
   function renderApplication() {
     switch (activeApp) {
+      case "music":
+        return <ConeTunes player={music} session={session} mix={mix} onVolume={onMusicVolume} />;
       case "files":
         if (archiveOpen && story.chapter >= 2) {
   return (
@@ -529,6 +534,9 @@ function closeArchive() {
         )}
       </div>
 
+      {musicCommunication && !communication && (
+        <CosmicCommunication message={musicCommunication} onDismiss={onDismissMusicCommunication} />
+      )}
       {communication ? (
         <CosmicCommunication
           key={communicationId}
@@ -536,7 +544,7 @@ function closeArchive() {
           onDismiss={() => dismissCommunication(communicationId)}
           onAcknowledge={communication.warning ? () => dismissCommunication(communicationId, true) : undefined}
         />
-      ) : !session.renderer.active && session.authorizationSequence === null && displeasure > 0 && warning && (
+      ) : !musicCommunication && !session.renderer.active && session.authorizationSequence === null && displeasure > 0 && warning && (
         <CosmicCommunication
           key={warningId}
           message={warning}
@@ -556,6 +564,7 @@ function closeArchive() {
         <span className="network-connected">
           ● {postIsolation ? "Operator Connected" : `Cosmic Network ${disconnected ? "Disconnected" : "Connected"}`}
         </span>
+        <ConeTunesTaskbar player={music} onOpen={() => openApplication("music")} />
         {audioControls}
       </footer>
 
