@@ -9,7 +9,7 @@ const PROFILES = {
 };
 
 export const PRESENCE_LABELS = {
-  ...TEMPORAL_ENCOUNTERS, micro: "Contamination echo", standby: "Standby encounter",
+  ...TEMPORAL_ENCOUNTERS, authorized: "Authorized Presence", micro: "Contamination echo", standby: "Standby encounter",
   unanswered: "The Unanswered Connection",
   behind: "Behind the Window",
   repeated: "The Repeated Investigation",
@@ -56,6 +56,12 @@ export function presenceFrames(id, { roll = 0.5, app, trigger, chapter = 5, call
           frame(2600, { shadow: true }),
           ...(roll > 0.42 && roll < 0.78 ? [frame(3400, { reply: ["betu?", "affection"] })] : []),
         ]),
+      ];
+    case "authorized":
+      return [
+        frame(18000 + Math.round(roll * 6000), { authorized: true, log: "Authorized manifestation registered. No local witness." }),
+        ...(settings?.intensity === "VENGEANCE" && roll > 0.9
+          ? [frame(4200, { reply: ["main yahin hoon, betu.", "affection"] })] : []),
       ];
     case "behind":
       return [frame(3200 + Math.round(roll * 2800), { shadow: true, target: app })];
@@ -196,6 +202,8 @@ export function observePresence(run, signal, input) {
     if (chapter >= 5 && !seen("before")) candidates.push("before");
     if (seen("micro") < 2) candidates.push("micro");
   }
+  if (chapter >= 4 && profile.tier >= 2 && !seen("authorized") && input.presenceVariation > 0.8 &&
+      ["tasks", "services", "security", "events"].includes(app)) candidates.push("authorized");
   if (run.contamination.standby && signal === "observe" && chapter >= 2 &&
       profile.tier >= 1 && now - state.lastAction >= 65000 && !seen("standby")) candidates.push("standby");
   if (seen("anomaly") < 2) candidates.push("anomaly");

@@ -1,3 +1,5 @@
+import { appendSystemEvents } from "./systemEventBus.js";
+
 const EPOCH = 8 * 3600 + 43 * 60 + 19;
 const DAY = 86400;
 const RATES = { ordinary: 1, accelerated: 8, reversed: -1, impossible: 0, frozen: 0, synchronized: 0 };
@@ -84,26 +86,39 @@ export function reduceContamination(before, next, action) {
     entries.push({ id: "return", text: "Isolation report received. An endpoint remained associated." });
   }
   if (encounter && changed && frame?.log) {
-    entries.push({ id: `encounter-${encounter.serial}-${encounter.frame}`, text: frame.log });
+    entries.push({ id: `encounter-${encounter.serial}-${encounter.frame}`, text: frame.log,
+      category: frame.clock ? "TEMPORAL" : "MANIFESTATION",
+      kind: frame.clock ? "TEMPORAL_ANOMALY" : "MANIFESTATION_DETECTED",
+      service: frame.clock ? "cosmictime.sys" : "presence.sys",
+      ...(frame.clock?.mode === "reversed" ? { time: "03:69:420" } : {}),
+    });
+  }
+  if (changed && frame?.reply) {
+    entries.push({ id: `presence-harmonic-${encounter.serial}-${encounter.frame}`, category: "HARMONIC",
+      kind: "COSMIC_COMMUNICATION", service: "harmonicd.exe", text: "Cosmic communication registered." });
+  }
+  if (!next.snapshot && changed && prior?.clock?.mode === "reversed") {
+    entries.push({ id: `clock-restored-${oldEncounter.serial}`, category: "TEMPORAL",
+      kind: "TEMPORAL_RESTORED", service: "cosmictime.sys", text: "Normal temporal operation restored." });
   }
   if (before.session.chimeCount !== next.session.chimeCount) {
     entries.push({ id: `connection-${next.session.chimeCount}`, category: "HARMONIC", text: "Connection chime registered." });
   }
   for (const message of next.session.behavior.messages) {
     if (!before.session.behavior.messages.includes(message)) entries.push({ id: `harmonic-${message}`,
-      category: "HARMONIC", text: "Cosmic communication registered." });
+      category: "HARMONIC", kind: "COSMIC_COMMUNICATION", service: "harmonicd.exe", text: "Cosmic communication registered." });
   }
   if (before.system.entry !== next.system.entry && next.system.entry) entries.push(next.system.entry);
   if (before.session.terminal.reconnectDeadline === null && next.session.terminal.reconnectDeadline !== null) {
     entries.push({ id: `endpoint-${next.session.behavior.disconnectionAttempts}`, category: "NETWORK",
       text: "Workstation endpoint disconnected. Operator endpoint remains connected." });
   }
-  for (const entry of entries) {
-    if (state.logs.some(({ id }) => id === entry.id)) continue;
-    state = { ...state, logs: [...state.logs.slice(-47), { category: frame?.log === entry.text ? (frame?.clock ? "TEMPORAL" : "MANIFESTATION") : "SYSTEM",
-      ...entry, time: cosmicTimeText(state.clock, now), source: "SESSION" }] };
+  if (action.command === "restart" && next.system.entry !== before.system.entry && next.system.restartEcho) {
+    entries.push({ id: "impossible-restart", kind: "WORKSTATION_RESTART", time: "BEFORE REQUEST",
+      service: "coneos_kernel.sys", text: "Restart completed before the request was received." });
   }
-  return state;
+  const logs = appendSystemEvents(state.logs, entries, cosmicTimeText(state.clock, now));
+  return logs === state.logs ? state : { ...state, logs };
 }
 
 export function contaminationFrames(id, { roll = 0.5, app, chapter = 5, callback, settings } = {}) {

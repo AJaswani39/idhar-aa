@@ -71,7 +71,7 @@ export function createMusicPlayer({ mixer, enableAudio, tracks = SOUNDTRACK, can
     if (override.active) {
       snapshot = {
         ...snapshot, track: dangerTrack, initiator: "Instance 0", position: override.position,
-        pursuitStarted: override.hasSounded,
+        pursuitStarted: override.hasSounded, pursuitTempo: override.bpm,
         corruption: override.bpm ? override.profile * (override.bpm - 70) / 270 : 0,
         infinite: true, playing: override.playing, blocked: true, wantsPlay: true, error: override.error,
       };

@@ -1,7 +1,8 @@
-import { SecurityCenter, SystemPanel } from "./SystemServices";
+import { SecurityCenter, ServiceTable, SystemPanel } from "./SystemServices";
 import { createRunState, reduceGamePhase } from "../engine/gamePhaseEngine";
-import { CosmicClock, CosmicUtility, CosmicStarfield } from "./CosmicUtilities";
-import { createContamination, createCosmicTime, setCosmicTime } from "../engine/cosmicTime";
+import { selectSystemView } from "../engine/systemServices";
+import { CosmicClock, CosmicUtility, CosmicStarfield, EventViewer } from "./CosmicUtilities";
+import { createContamination, createCosmicTime, reduceContamination, setCosmicTime } from "../engine/cosmicTime";
 import { createPresenceAudio } from "../engine/presenceAudio";
 import { presenceFrames, presenceCommunication, PRESENCE_LABELS } from "../engine/presenceEngine";
 import { PresenceReadout, PresenceShadow } from "./PresencePresentation";
@@ -19,15 +20,34 @@ import "./HarmonicSoundboard.css";
 export default function HorrorSoundboard() {
   const [servicePreview, setServicePreview] = useState(null);
 
-  function openServicePreview(panel) {
-    const run = createRunState(true);
-    setServicePreview({ ...run, phase: "PLAYING", session: { ...run.session, story: { ...run.session.story, chapter: 5 } },
-      system: { ...run.system, panel: panel === "security" ? null : panel, manifestation: panel === "shutdown" } });
+  function openServicePreview(scenario) {
+    const initial = createRunState(true);
+    const base = { ...initial, phase: "PLAYING",
+      session: { ...initial.session, story: { ...initial.session.story, chapter: 5 } },
+      presence: { ...initial.presence, explored: 30000, nextAt: 0 } };
+    const command = (run, name, options = {}) => reduceGamePhase(run, {
+      type: "system", command: name, now: 1000, roll: 0, settings: { intensity: "VENGEANCE" }, ...options,
+    });
+    let preview = base;
+    if (scenario === "authorized" || scenario === "evidence" || scenario === "temporal") {
+      const id = scenario === "temporal" ? "reversal" : "authorized";
+      const encounter = { id, serial: 1, frame: 0, frames: presenceFrames(id, { roll: 0.8 }) };
+      preview = { ...base, presence: { ...base.presence, active: encounter, serial: 1 } };
+      preview = { ...preview, contamination: reduceContamination(base, preview, { now: 1000 }) };
+      if (scenario === "evidence") preview = reduceGamePhase(preview, { type: "presence-cancel", now: 1000, reason: "Preview completed" });
+    }
+    if (scenario === "protected") preview = command(base, "blacklist");
+    if (scenario === "restart") preview = command(command(base, "restart"), "bios");
+    if (scenario === "shutdown" || scenario === "recovery") preview = command(base, scenario);
+    if (scenario === "harmonic") preview = reduceGamePhase(base, { type: "system-audio", stage: 83, playing: true, now: 1000 });
+    if (scenario === "services") preview = command(base, "service", { id: "indexer.sys", value: "stop" });
+    setServicePreview(preview);
   }
 
   function previewSystemAction(command, value, id) {
     setServicePreview((run) => reduceGamePhase(run, { type: "system", command, value, id, now: 0, roll: 0, settings: { intensity: "VENGEANCE" } }));
   }
+  const previewView = servicePreview && selectSystemView(servicePreview);
   const [settings, setSettings] = useState(DEFAULT_HORROR);
   const [mix, setMix] = useState(DEFAULT_MIX);
   const [active, setActive] = useState(null);
@@ -244,12 +264,22 @@ export default function HorrorSoundboard() {
         <CosmicUtility app="system" state={createContamination()} level={contaminationLevel} settings={settings} />
       </fieldset>
       <fieldset><legend>Cosmic System Services</legend>
-        {Object.entries({ bios: "BIOS anomaly", security: "Protected services", recovery: "Recovery encounter", shutdown: "Shutdown manifestation" }).map(([id, label]) =>
+        {Object.entries({ authorized: "Authorized Presence across services", temporal: "Temporal Desynchronization",
+          protected: "Protected Authority", restart: "Impossible Restart", recovery: "Recovery encounter",
+          shutdown: "Shutdown Manifestation", harmonic: "Harmonic Disturbance",
+          services: "Service-state synchronization", evidence: "Event Viewer persistence" }).map(([id, label]) =>
           <button key={id} onClick={() => openServicePreview(id)}>{label}</button>)}
         {servicePreview && <button onClick={() => setServicePreview(null)}>Close service preview</button>}
-        {servicePreview && (servicePreview.system.panel
-          ? <SystemPanel system={servicePreview.system} onSystem={previewSystemAction} chapter={5} anomaly inline />
-          : <SecurityCenter session={servicePreview.session} system={servicePreview.system} logs={servicePreview.contamination.logs} onSystem={previewSystemAction} />)}
+        {previewView && <>
+          {previewView.system.panel
+            ? <SystemPanel view={previewView} onSystem={previewSystemAction} anomaly={previewView.system.restartEcho} inline />
+            : <>
+              <CosmicClock clock={previewView.clock} />
+              <ServiceTable view={previewView} onSystem={previewSystemAction} />
+              <SecurityCenter view={previewView} onSystem={previewSystemAction} />
+            </>}
+          <EventViewer logs={previewView.events} />
+        </>}
       </fieldset>
       <div className="horror-preview-stage">
         {presence?.frames[presence.frame].screensaver && <CosmicStarfield

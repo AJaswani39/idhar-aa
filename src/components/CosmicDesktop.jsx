@@ -64,7 +64,7 @@ const applications = [
 const terminalApplication = { id: "terminal", name: "ConeOS Terminal", icon: "⌨" };
 
 function CosmicDesktop({
-  session, system, onSystem, liveServices,
+  session, system, onSystem, systemView,
   audioControls,
   onAppChange, onPresenceAction, presence, presenceMessage, contamination, contaminationLevel, utilitiesBlocked, onPower, horrorSettings, intrusion, intensity, horrorNotice, corruption, pursuitStill,
   preferences, onHintDismiss,
@@ -269,11 +269,11 @@ function closeArchive() {
   const utilityMenu = useRef(null);
 
   function renderApplication() {
-    if (activeApp === "services") return <ServiceTable session={session} system={system} live={liveServices} onSystem={onSystem} />;
-    if (activeApp === "security") return <SecurityCenter session={session} system={system} live={liveServices} onSystem={onSystem} logs={contamination.logs} />;
+    if (activeApp === "services") return <ServiceTable view={systemView} onSystem={onSystem} />;
+    if (activeApp === "security") return <SecurityCenter view={systemView} onSystem={onSystem} />;
     if (utility) return <CosmicUtility key={activeApp} app={activeApp} state={contamination}
       level={contaminationLevel} settings={intensity} echo={contaminated}
-      clockFormat={system.firmware.clockFormat} blocked={utilitiesBlocked} onPower={onPower} onAction={onPresenceAction} onSystem={onSystem} powerBlocked={liveServices.restrained} />;
+      systemView={systemView} clockFormat={system.firmware.clockFormat} blocked={utilitiesBlocked} onPower={onPower} onAction={onPresenceAction} onSystem={onSystem} powerBlocked={systemView.live.restrained} />;
 
     switch (activeApp) {
       case "origins":
@@ -396,7 +396,7 @@ function closeArchive() {
               <span>{postIsolation ? "STATUS: CONNECTED" : disconnected ? "Unreachable" : "Connected"}</span>
             </div>
 
-            <ServiceTable session={session} system={system} live={liveServices} onSystem={onSystem} />
+            <ServiceTable view={systemView} onSystem={onSystem} />
             {postIsolation && <p className="system-label">ASSOCIATED OPERATOR: YOU</p>}
 
             <AnticipationButton cue="anticipate-termination" onAnticipate={onAnticipate}

@@ -110,3 +110,11 @@ Original prompt: Implement IDHAR AA v0.2.4 — Cosmic Audio Interference.
   the same controls against an isolated run.
 - Manual follow-up covers late-chapter process disclosure, rare affectionate
   encounters, and listening checks during pursuit and the Death Gate.
+
+### v0.3.6 shared registry follow-up
+
+ConeOS now projects service, security, temporal, power, and pursuit readouts from
+the current run. A typed event log keeps evidence after Presence restores live
+state. Shutdown stages and startup diagnostics are confined to the fictional
+workstation. The development soundboard can reproduce each systemic encounter
+against an isolated run.

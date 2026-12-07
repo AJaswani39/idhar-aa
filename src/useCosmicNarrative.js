@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { IDLE_DELAY_MS, MESSAGE_DURATION_MS } from "./engine/behaviorEngine";
 
-export default function useCosmicNarrative({ session, dispatch, cosmicSilence, communicationId }) {
+export default function useCosmicNarrative({ session, dispatch, cosmicSilence, communicationId, workstationInactive }) {
   const { interventionDeadline, terminal, behavior, story } = session;
   const { reconnectDeadline } = terminal;
   const authorizationDeadline = session.authorizationSequence?.deadline;
@@ -40,7 +40,7 @@ export default function useCosmicNarrative({ session, dispatch, cosmicSilence, c
   }, [communicationId, cosmicSilence, dispatch]);
 
   useEffect(() => {
-    if (cosmicSilence || story.chapter < 3 || inactivityOccurred) return;
+    if (cosmicSilence || workstationInactive || story.chapter < 3 || inactivityOccurred) return;
     let timer;
 
     function resetIdleTimer() {
@@ -68,5 +68,5 @@ export default function useCosmicNarrative({ session, dispatch, cosmicSilence, c
       game?.removeEventListener("keydown", resetIdleTimer);
       game?.removeEventListener("input", resetIdleTimer);
     };
-  }, [cosmicSilence, dispatch, inactivityOccurred, story.chapter]);
+  }, [cosmicSilence, dispatch, inactivityOccurred, story.chapter, workstationInactive]);
 }

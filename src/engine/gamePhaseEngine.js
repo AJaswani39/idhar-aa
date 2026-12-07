@@ -209,7 +209,7 @@ function reducePhase(run, action) {
       if (run.system.panel) return run;
       return run.phase === PHASE.BOOTING ? { ...run, phase: PHASE.PLAYING } : run;
     case "session": {
-      if (run.system.panel) return run;
+      if (run.system.panel && action.action.type !== "intervention-due") return run;
       if (run.phase !== PHASE.BOOTING && run.phase !== PHASE.PLAYING && run.phase !== PHASE.DREAD && run.phase !== PHASE.FAILSAFE) return run;
       if (action.action.type === "anticipate" && run.phase !== PHASE.PLAYING) return run;
       const dreadScene = run.phase === PHASE.PLAYING ? getDreadScene(run.session, action.action) : null;
@@ -225,6 +225,9 @@ function reducePhase(run, action) {
 
       const session = reduceCosmicSession(run.session, action.action);
       if (session === run.session) return run;
+      if (run.system.panel && action.action.type === "intervention-due") {
+        return { ...run, session, system: { ...run.system, panel: null, parent: null } };
+      }
       if (getCosmicState(session.displeasure) === COSMIC_STATES.COSMIC_SILENCE) {
         return { ...run, session, phase: PHASE.COSMIC_SILENCE, scene: 0, dreadScene: null, failsafeScene: null, snapshot: captureSnapshot(session, action.action) };
       }

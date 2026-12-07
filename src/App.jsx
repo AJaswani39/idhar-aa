@@ -30,6 +30,7 @@ import { EndingCollection, EndingScreen } from "./components/EndingScreens";
 import useCosmicNarrative from "./useCosmicNarrative";
 import "./App.css";
 import CosmicMessage from "./components/CosmicMessage";
+import { selectSystemView } from "./engine/systemServices";
 import { SystemPanel } from "./components/SystemServices";
 import CosmicDesktop from "./components/CosmicDesktop";
 import {  getCosmicState, COSMIC_ACTIONS, COSMIC_WARNINGS} from "./engine/cosmicEngine";
@@ -106,6 +107,23 @@ function GameRun({ startImmediately, firmware, onFirmware, audioContextRef, enab
   const corruption = useSyncExternalStore(music.subscribe, () => music.getSnapshot().corruption ?? 0);
   const profile = corruptionProfile(horrorSettings);
   const heardMusic = useSyncExternalStore(music.subscribe, () => music.getSnapshot().playing);
+  useEffect(() => {
+    let lastStage;
+    let wasPlaying;
+    function reportPursuit() {
+      const playback = music.getSnapshot();
+      const stage = playback.initiator === "Instance 0" && playback.pursuitStarted
+        ? playback.pursuitTempo ?? undefined : null;
+      const playing = stage != null && playback.playing;
+      if (stage === lastStage && playing === wasPlaying) return;
+      lastStage = stage;
+      wasPlaying = playing;
+      advance({ type: "system-audio", stage, playing, now: performance.now() });
+    }
+    const unsubscribe = music.subscribe(reportPursuit);
+    reportPursuit();
+    return unsubscribe;
+  }, [music]);
   const soundtrackActive = useSyncExternalStore(music.subscribe, () => {
     const state = music.getSnapshot();
     return state.track?.id === "tritonefinity" && (state.playing || state.wantsPlay || state.position > 0);
@@ -133,7 +151,8 @@ function GameRun({ startImmediately, firmware, onFirmware, audioContextRef, enab
   const presenceCue = presenceMessage?.harmonic ?? (horrorSettings.atmosphericAudio ? presenceFrame?.harmonic : null);
   const presenceKey = presenceCue ? `presence-${activePresence.serial}-${activePresence.frame}` : null;
 
-  useCosmicNarrative({ session, dispatch, cosmicSilence: pastDeathGate || uiSuspended || fullHorror, communicationId });
+  useCosmicNarrative({ session, dispatch, cosmicSilence: pastDeathGate || isolated || dreadActive || failsafeActive || conclusion || fullHorror,
+    workstationInactive: Boolean(system.panel), communicationId });
 
   const playCue = useCallback((signature, event, dialogue = false) => {
     const key = event ?? signature;
@@ -409,12 +428,14 @@ function GameRun({ startImmediately, firmware, onFirmware, audioContextRef, enab
         phase, chapter: session.story.chapter, zoneStage, communication: showGreeting ? musicGreeting.content : communicationId,
         audioMode, track: playback.track?.title, playing: playback.playing, position: playback.position,
         interruption: playback.mode, initiator: playback.initiator, horror: activeHorror?.id, presence: activePresence?.id,
-        cosmicTime: cosmicTimeText(contamination.clock, performance.now()), temporalMode: contamination.clock.mode,
+        cosmicTime: cosmicTimeText(contamination.clock, performance.now()), temporalMode: contamination.clock.mode, systemPanel: system.panel,
+        pursuitService: system.pursuit.stage === null ? "IDLE" : system.pursuit.playing ? "RUNNING" : "SUSPENDED",
+        lastSystemEvent: contamination.logs.at(-1)?.kind,
         presenceDebug: { frame: activePresence?.frame, reason: presence.reason, nextAt: presence.nextAt, explored: presence.explored },
       });
     };
     return () => { delete window.render_game_to_text; };
-  }, [activeHorror, activePresence, audioMode, communicationId, contamination.clock, music, phase, presence.explored, presence.nextAt, presence.reason, session.story.chapter, showGreeting, zoneStage]);
+  }, [activeHorror, activePresence, audioMode, communicationId, contamination.clock, contamination.logs, music, phase, presence.explored, presence.nextAt, presence.reason, session.story.chapter, showGreeting, system.panel, system.pursuit, zoneStage]);
 
   const duration = getSceneDuration(run);
   useEffect(() => {
@@ -434,11 +455,16 @@ function GameRun({ startImmediately, firmware, onFirmware, audioContextRef, enab
   function onSystem(command, value, id) {
     const input = horrorInput();
     advance({ type: "system", command, value, id, ...input, dangerActive: dangerTempo(displeasure) !== null });
-    if (command === "check") onPresenceAction("security-check");
+    if (command === "check" || command === "blacklist") onPresenceAction("security-check");
   }
 
-  const systemPanel = system.panel && <SystemPanel system={system} onSystem={onSystem} chapter={session.story.chapter}
-    anomaly={contamination.logs.some(({ text }) => text.includes("predates workstation"))} />;
+  const systemView = selectSystemView(run, {
+    communication: Boolean(communicationId || cueId), standby: Boolean(screensaver),
+    musicActive: soundtrackActive, musicPlaying: heardMusic,
+    restrained: majorEvent || dangerTempo(displeasure) !== null || audioClaimed,
+  });
+  const systemPanel = system.panel && <SystemPanel view={systemView} onSystem={onSystem}
+    anomaly={system.restartEcho || systemView.events.some(({ text }) => text.includes("predates workstation"))} />;
 
   if (systemPanel && (booting || phase === GAME_PHASES.TITLE)) return systemPanel;
 
@@ -509,8 +535,7 @@ function GameRun({ startImmediately, firmware, onFirmware, audioContextRef, enab
             session={session}
             system={system}
             onSystem={onSystem}
-            liveServices={{ communication: Boolean(communicationId || cueId), presence: Boolean(activePresence || activeHorror),
-              standby: Boolean(screensaver), pursuit: soundtrackActive, playing: heardMusic, restrained: majorEvent || dangerTempo(displeasure) !== null || audioClaimed }}
+            systemView={systemView}
             audioControls={audioControls}
             onAppChange={onAppChange}
             onPresenceAction={onPresenceAction}

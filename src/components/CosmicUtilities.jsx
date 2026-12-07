@@ -112,21 +112,25 @@ function CosmicCalendar({ level, echo }) {
   );
 }
 
-function EventViewer({ logs }) {
+export function EventViewer({ logs }) {
   const [filter, setFilter] = useState("ALL");
+  const [search, setSearch] = useState("");
   const categories = ["ALL", "SYSTEM", "SECURITY", "TEMPORAL", "HARMONIC", "NETWORK", "MANIFESTATION", "RECOVERY", "CLASSIFIED"];
-  const entries = [...logs].reverse().filter(({ category = "SYSTEM" }) => filter === "ALL" || filter === category);
+  const query = search.trim().toLowerCase();
+  const entries = [...logs].reverse().filter(({ category = "SYSTEM", text, time, service }) =>
+    (filter === "ALL" || filter === category) && [text, time, category, service].join(" ").toLowerCase().includes(query));
   return <div className="cosmic-utility">
     <label>Event category <select value={filter} onChange={(event) => setFilter(event.target.value)}>
       {categories.map((category) => <option key={category}>{category}</option>)}
     </select></label>
-    {!entries.length && <p>No entries for this category.</p>}
-    <ol className="cosmic-logs">{entries.map(({ id, time, text, category = "SYSTEM", source = "HISTORICAL" }) =>
-      <li key={id}><details><summary><small>{time}</small> · <span>{text}</span></summary><p>{category} · {source}</p></details></li>)}</ol>
+    <label>Search events <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+    {!entries.length && <p>No matching events.</p>}
+    <ol className="cosmic-logs">{entries.map(({ id, time, text, category = "SYSTEM", source = "HISTORICAL", service }) =>
+      <li key={id}><details><summary><small>{time}</small> · <span>{text}</span></summary><p>{category} · {source}</p>{service && <p>Source service · {service}</p>}</details></li>)}</ol>
   </div>;
 }
 
-export function CosmicUtility({ app, state, level, echo, settings, blocked, onAction, onPower, onSystem, powerBlocked, clockFormat }) {
+export function CosmicUtility({ app, state, level, echo, settings, blocked, onAction, onPower, onSystem, powerBlocked, clockFormat, systemView }) {
   const profile = CONTAMINATION_LEVELS[level];
   switch (app) {
     case "time": return <TemporalDiagnostics state={state} onScan={() => onAction("temporal-scan")} blocked={blocked} clockFormat={clockFormat} />;
@@ -137,7 +141,7 @@ export function CosmicUtility({ app, state, level, echo, settings, blocked, onAc
           <dt>Permissions</dt><dd>{profile.permission}</dd><dt>Clock</dt><dd>Cosmic Standard Time</dd></dl>
       </div>
     );
-    case "events": return <EventViewer logs={state.logs} />;
+    case "events": return <EventViewer logs={systemView.events} />;
     case "calendar": return <CosmicCalendar level={level} echo={echo} />;
     case "deleted": return <RecycleBin echo={echo} />;
     case "screensaver": return <div className="cosmic-utility">
@@ -147,6 +151,7 @@ export function CosmicUtility({ app, state, level, echo, settings, blocked, onAc
     case "recovery": return <button className="desktop-button" disabled={powerBlocked} onClick={() => onSystem("recovery")}>Enter Recovery Environment</button>;
     case "power": return <div className="cosmic-utility">
       <p className="system-label">WORKSTATION DISPLAY POLICY</p>
+      <p>Power state · {systemView.power}</p>
       <label><input type="checkbox" checked={state.standby} onChange={(event) => onPower(event.target.checked)} /> Allow idle standby</label>
       <p>Standby pauses the display. Activity returns to the open application.</p>
       <button className="desktop-button" disabled={blocked} onClick={() => onAction("standby")}>Sleep / Enter standby</button>
