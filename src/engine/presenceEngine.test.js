@@ -55,7 +55,7 @@ test("the unanswered chime and silent encounters keep atmospheric music distinct
   assert.ok(extended.some((stage) => stage.ambient === 0));
   assert.ok(presenceFrames("nothing").every((stage) => !stage.reply && !stage.harmonic));
   assert.deepEqual(Object.values(COSMIC_HARMONICS).filter(({ contexts }) => contexts.includes(AUDIO_CONTEXT.PRESENCE))
-    .map(({ id }) => id).sort(), ["MAJOR_NINTH", "MYSTIC", "NORMAL_CONNECTION", "SIX_NINE"]);
+    .map(({ id }) => id).sort(), ["INCOMPLETE_CONNECTION", "MAJOR_NINTH", "MYSTIC", "NORMAL_CONNECTION", "SIX_NINE"]);
 });
 
 test("story, pursuit and Death Gate cancel encounters and reject old frame callbacks", () => {

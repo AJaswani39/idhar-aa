@@ -1,3 +1,5 @@
+import { CosmicClock, CosmicUtility } from "./CosmicUtilities";
+import { CONTAMINATION_LEVELS, COSMIC_UTILITIES } from "../engine/cosmicTime";
 import { PresenceReadout, PresenceShadow } from "./PresencePresentation";
 import { HorrorPresentation } from "./HorrorIntrusion";
 import { proximityText } from "../engine/horrorDirector";
@@ -63,7 +65,7 @@ const terminalApplication = { id: "terminal", name: "ConeOS Terminal", icon: "�
 function CosmicDesktop({
   session,
   audioControls,
-  onAppChange, onPresenceAction, presence, presenceMessage, horrorSettings, intrusion, intensity, horrorNotice, corruption, pursuitStill,
+  onAppChange, onPresenceAction, presence, presenceMessage, contamination, contaminationLevel, utilitiesBlocked, onPower, horrorSettings, intrusion, intensity, horrorNotice, corruption, pursuitStill,
   preferences, onHintDismiss,
   music, mix, onMusicVolume, musicCommunication, onDismissMusicCommunication,
   communicationId,
@@ -259,7 +261,16 @@ function closeArchive() {
     return [...previous, messageId];
   });
 }
+  const utility = COSMIC_UTILITIES.find(([id]) => id === activeApp);
+  const contaminated = presence?.frames[presence.frame]?.micro;
+  const cursor = useRef(null);
+  const utilityMenu = useRef(null);
+
   function renderApplication() {
+    if (utility) return <CosmicUtility key={activeApp} app={activeApp} state={contamination}
+      level={contaminationLevel} settings={intensity} echo={contaminated}
+      blocked={utilitiesBlocked} onPower={onPower} onAction={onPresenceAction} />;
+
     switch (activeApp) {
       case "origins":
         return <OriginArchives state={session.chapterV} dispatch={onChapterV} />;
@@ -370,7 +381,7 @@ function closeArchive() {
             </div>
 
             <div className="desktop-process">
-              <span>network.exe</span>
+              <span>network.exe{contaminationLevel > 0 && <small> · {CONTAMINATION_LEVELS[contaminationLevel].description}</small>}</span>
               <span>0082</span>
               <span>Running</span>
             </div>
@@ -486,19 +497,28 @@ function closeArchive() {
   }
 
   return (
-    <main className="cosmic-desktop" data-pursuit-still={pursuitStill}
-      style={{ "--pursuit-corruption": corruption,
+    <main className="cosmic-desktop contaminated-desktop" data-pursuit-still={pursuitStill}
+      style={{ "--pursuit-corruption": corruption, "--contamination": CONTAMINATION_LEVELS[contaminationLevel].tint,
         "--presence-dark": (presence?.frames[presence.frame]?.dark ?? 0) * (intensity.disableJumpscares ? 0.5 : 1) }}>
 
       <div
         className="desktop-workspace"
         ref={workspaceRef}
+        onPointerMove={contaminated && !intensity.disableJumpscares ? (event) => {
+          if (!cursor.current || event.pointerType === "touch") return;
+          const bounds = event.currentTarget.getBoundingClientRect();
+          cursor.current.style.transform = `translate(${event.clientX - bounds.left + 10}px, ${event.clientY - bounds.top + 12}px)`;
+          cursor.current.hidden = false;
+        } : undefined}
+        onPointerLeave={() => { if (cursor.current) cursor.current.hidden = true; }}
       >
+        {contaminated && !intensity.disableJumpscares && <i ref={cursor} hidden className="contamination-cursor" aria-hidden="true" />}
         {intrusion?.id === "phantom" && <HorrorPresentation active={intrusion} settings={intensity} chapter={story.chapter} />}
         <PresenceShadow active={presence} chapter={story.chapter} settings={intensity} />
         <div className="desktop-brand">
           ConeOS
           <small>{postIsolation ? "Recovery Operator 002" : "Research Workstation 001"}</small>
+          {contaminationLevel >= 2 && <small>Clock association · {CONTAMINATION_LEVELS[contaminationLevel].label}</small>}
         </div>
 
         <div className="desktop-icons">
@@ -547,8 +567,9 @@ function closeArchive() {
                 {
                   availableApplications.find(
                     (app) => app.id === activeApp
-                  )?.name
+                  )?.name ?? utility?.[1]
                 }
+                {contaminated && <small className="cosmic-font cosmic-font--betu"> · synchronized</small>}
               </div>
 
               <button
@@ -608,6 +629,16 @@ function closeArchive() {
           ● {postIsolation ? "Operator Connected" : `Cosmic Network ${disconnected ? "Disconnected" : "Connected"}`}
         </span>
         <ConeTunesTaskbar player={music} onOpen={() => openApplication("music")} />
+        <CosmicClock clock={contamination.clock} onOpen={() => openApplication("time")} />
+        <details className="cosmic-utilities-menu" ref={utilityMenu}>
+          <summary>Cosmic Utilities</summary>
+          <ul>{COSMIC_UTILITIES.map(([id, label]) => <li key={id}>
+            <button className="desktop-button" onClick={() => {
+              utilityMenu.current.open = false;
+              openApplication(id);
+            }}>{label}</button>
+          </li>)}</ul>
+        </details>
         {horrorSettings}
         {audioControls}
       </footer>

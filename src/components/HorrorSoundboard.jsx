@@ -1,3 +1,5 @@
+import { CosmicClock, CosmicUtility, CosmicStarfield } from "./CosmicUtilities";
+import { createContamination, createCosmicTime, setCosmicTime } from "../engine/cosmicTime";
 import { createPresenceAudio } from "../engine/presenceAudio";
 import { presenceFrames, presenceCommunication, PRESENCE_LABELS } from "../engine/presenceEngine";
 import { PresenceReadout, PresenceShadow } from "./PresencePresentation";
@@ -17,6 +19,8 @@ export default function HorrorSoundboard() {
   const [mix, setMix] = useState(DEFAULT_MIX);
   const [active, setActive] = useState(null);
   const [presence, setPresence] = useState(null);
+  const [previewClock, setPreviewClock] = useState(createCosmicTime);
+  const [contaminationLevel, setContaminationLevel] = useState(0);
   const [eventLog, setEventLog] = useState([]);
   const [status, setStatus] = useState("Ready");
   const [app, setApp] = useState("files");
@@ -61,6 +65,7 @@ export default function HorrorSoundboard() {
     music.stop();
     presenceAudio.stop();
     setPresence(null);
+    setPreviewClock(createCosmicTime());
     setActive(null);
     setStatus("Preview stopped");
     setEventLog((entries) => [...entries.slice(-12), "Preview cancelled; all pending frames cleared."]);
@@ -132,6 +137,7 @@ export default function HorrorSoundboard() {
         presenceAudio.stop();
         audio.cancel();
         setPresence(null);
+        setPreviewClock(createCosmicTime());
         setStatus("Presence preview complete");
         setEventLog((entries) => [...entries.slice(-12), "Encounter resolved; gameplay cooldown not applied to previews."]);
         return;
@@ -139,6 +145,8 @@ export default function HorrorSoundboard() {
       const current = { id, serial: ticket, frame: index, frames, app };
       const reply = presenceCommunication(current);
       setPresence(current);
+      const now = performance.now();
+      setPreviewClock((clock) => setCosmicTime(clock, now, frame.clock));
       setEventLog((entries) => [...entries.slice(-12), `Stage ${index + 1} · ${frame.duration} ms`]);
       void ready.then((ctx) => {
         if (run.current !== ticket) return;
@@ -212,7 +220,19 @@ export default function HorrorSoundboard() {
         </div>
         <details><summary>Preview event log</summary><ol>{eventLog.map((entry, index) => <li key={index}>{entry}</li>)}</ol></details>
       </fieldset>
+      <fieldset>
+        <legend>Contamination presentation</legend>
+        <label>Contamination stage <select aria-label="Contamination stage" value={contaminationLevel}
+          onChange={(event) => setContaminationLevel(Number(event.target.value))}>
+          {["Stable", "Residual", "Entangled", "Synchronized"].map((label, index) =>
+            <option key={label} value={index}>{label}</option>)}
+        </select></label>
+        <CosmicClock clock={previewClock} />
+        <CosmicUtility app="system" state={createContamination()} level={contaminationLevel} settings={settings} />
+      </fieldset>
       <div className="horror-preview-stage">
+        {presence?.frames[presence.frame].screensaver && <CosmicStarfield
+          pattern={presence.frames[presence.frame].screensaver} subdued={settings.disableJumpscares} />}
         {presence && <>
           <PresenceShadow active={presence} chapter={5} settings={settings} />
           <PresenceReadout active={presence} app={app} inside />
@@ -231,6 +251,7 @@ export default function HorrorSoundboard() {
           setApp("files");
           setTempo(83);
           setEntrance("A");
+          setContaminationLevel(0);
           setStatus("Ready");
         }}>Reset Preview</button>
       </div>

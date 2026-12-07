@@ -1,3 +1,4 @@
+import { contaminationFrames, TEMPORAL_ENCOUNTERS } from "./cosmicTime.js";
 import { createCommunication } from "./communicationEngine.js";
 
 const PROFILES = {
@@ -8,6 +9,7 @@ const PROFILES = {
 };
 
 export const PRESENCE_LABELS = {
+  ...TEMPORAL_ENCOUNTERS, micro: "Contamination echo", standby: "Standby encounter",
   unanswered: "The Unanswered Connection",
   behind: "Behind the Window",
   repeated: "The Repeated Investigation",
@@ -38,7 +40,9 @@ function frame(duration, properties = {}) {
   return { duration, ...properties };
 }
 
-export function presenceFrames(id, { roll = 0.5, app, trigger } = {}) {
+export function presenceFrames(id, { roll = 0.5, app, trigger, chapter = 5, callback, settings } = {}) {
+  const contamination = contaminationFrames(id, { roll, app, chapter, callback, settings });
+  if (contamination) return contamination;
   const linger = Math.round(3200 + roll * 3900);
   switch (id) {
     case "unanswered":
@@ -146,8 +150,11 @@ export function observePresence(run, signal, input) {
   };
 
   if (block) return cancelPresence(state, block, now);
+  input = { ...input, chapter: run.session.story.chapter,
+    callback: run.session.behavior.locationQueries > 0 || run.session.terminal.disconnectAttempted };
   if (state.active) {
     const { id, trigger, app: target } = state.active;
+    if (id === "standby" && interactive) return cancelPresence(state, "desktop restored", now);
     if (id === "awareness" && trigger === "hover" && signal === "terminate") return cancelPresence(state, "interaction changed", now);
     if (id === "awareness" && trigger === "hover" && signal === "retreat") {
       return { ...state, active: { ...state.active, trigger: "retreat", frame: state.active.frame + 1,
@@ -158,6 +165,8 @@ export function observePresence(run, signal, input) {
     }
     return state;
   }
+  if (signal === "standby") return startPresence(state, "standby", input);
+  if (signal === "temporal-scan" && run.session.story.chapter >= 5 && !state.counts.before) return startPresence(state, "before", input);
   if (state.explored < 22000 || (state.lastCommunication !== null && now - state.lastCommunication < 12000)) return state;
   const chapter = run.session.story.chapter;
   const repeats = prior.filter((entry) => entry.signal === signal).length + 1;
@@ -178,6 +187,15 @@ export function observePresence(run, signal, input) {
   if (signal === "activity" || !ready || input.roll >= profile.chance) return state;
 
   const candidates = [];
+  if (chapter >= 2 && profile.tier >= 1 && input.presenceVariation > 0.72) {
+    if (!seen("missing")) candidates.push("missing");
+    if (chapter >= 3 && !seen("reversal")) candidates.push("reversal");
+    if (chapter >= 4 && profile.tier >= 2 && !seen("authority")) candidates.push("authority");
+    if (chapter >= 5 && !seen("before")) candidates.push("before");
+    if (seen("micro") < 2) candidates.push("micro");
+  }
+  if (run.contamination.standby && signal === "observe" && chapter >= 2 &&
+      profile.tier >= 1 && now - state.lastAction >= 65000 && !seen("standby")) candidates.push("standby");
   if (seen("anomaly") < 2) candidates.push("anomaly");
   if (chapter >= 2 && profile.tier >= 1 && !seen("unanswered")) candidates.push("unanswered");
   if (chapter >= 2 && profile.tier >= 1 && !seen("nothing")) candidates.push("nothing");

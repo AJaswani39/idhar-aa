@@ -88,3 +88,13 @@ Original prompt: Implement IDHAR AA v0.2.4 — Cosmic Audio Interference.
   scenes, pursuit, and punishment phases cancel Presence on the priority path.
 - The development horror soundboard hosts presence previews and a preview log.
   There is a separate persistent Atmospheric audio setting.
+
+## v0.3.5 Cosmic Contamination
+
+- Added a fictional Cosmic Standard Time projection and a run-local Event
+  Viewer. Clock changes affect presentation alone. The Death Gate captures a
+  frozen display value while its usual cinematic hides the desktop.
+- Contamination follows chapter milestones. The seven Cosmic Utilities use
+  fictional data, and temporary details share the existing Presence scheduler.
+- Standby keeps open applications mounted and accepts local input to wake.
+  The development horror soundboard previews temporal and contamination states.

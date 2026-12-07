@@ -1,3 +1,4 @@
+import { createContamination, reduceContamination } from "./cosmicTime.js";
 import { advancePresence, cancelPresence, createPresenceState, observePresence, presenceBlocked } from "./presenceEngine.js";
 import { advanceIntrusion, chooseIntrusion, createHorrorState, horrorBlocked, startIntrusion, HORROR_EVENTS } from "./horrorDirector.js";
 import { CHAPTER_V_CONCLUSION, reduceChapterV } from "./chapterVEngine.js";
@@ -39,6 +40,7 @@ export function createRunState(startImmediately = false) {
     session: createCosmicSession(),
     horror: createHorrorState(),
     presence: createPresenceState(),
+    contamination: createContamination(),
     snapshot: null,
     endingId: null,
     scene: 0,
@@ -148,7 +150,9 @@ export function reduceGamePhase(run, action) {
     presence = observePresence({ ...next, presence }, action.signal,
       input && { ...input, roll: input.presenceRoll ?? input.roll });
   }
-  return presence === next.presence ? next : { ...next, presence };
+  const ready = presence === next.presence ? next : { ...next, presence };
+  const contamination = reduceContamination(run, ready, action);
+  return contamination === ready.contamination ? ready : { ...ready, contamination };
 }
 
 function reduceHorror(run, action) {

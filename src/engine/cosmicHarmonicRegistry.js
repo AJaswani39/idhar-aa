@@ -116,7 +116,7 @@ const entries = [
   define("VOID_PRELUDE", "Cosmic Void Bell sequence", "Diminished threshold, one toll, then silence", ["C3 Eb3 Gb3 A3", "C1"],
     { contexts: [AUDIO_CONTEXT.PRELUDE], sequence: ["VOID_DIMINISHED", "VOID_BELL"], duration: 4.25, priority: 5, fontRegister: "deep-black" }),
   define("INCOMPLETE_CONNECTION", "Incomplete connection", "A connection chime cut short", ["C5", "E5"],
-    { ...legacyChime, referenceFrequencies: connectionFrequencies.slice(0, 2), peak: 0.05, contexts: play, designation: "experimental", source: "ConeOS" }),
+    { ...legacyChime, referenceFrequencies: connectionFrequencies.slice(0, 2), peak: 0.05, contexts: [...play, AUDIO_CONTEXT.PRESENCE], designation: "experimental", source: "ConeOS" }),
   define("ANOMALOUS_CONNECTION", "Anomalous connection", "A renderer anomaly", ["C5", "E5", "Gb5"],
     { ...legacyChime, referenceFrequencies: [523.25, 659.25, 739.99], peak: 0.035, contexts: [AUDIO_CONTEXT.RENDERER], designation: "experimental", source: "ConeOS" }),
   define("SUSPICIOUS_ACTIVITY", "Minor second", "Suspicious activity", ["B3 C4"],

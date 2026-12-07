@@ -1,0 +1,33 @@
+.desktop-taskbar .cosmic-clock { margin: 0; padding: 0.45rem; white-space: nowrap; }
+.cosmic-clock span:first-child { color: #87bba0; }
+.cosmic-utilities-menu summary { cursor: pointer; }
+.cosmic-utilities-menu[open] ul { display: flex; flex-wrap: wrap; list-style: none; gap: 0.3rem; padding: 0; }
+.cosmic-utilities-menu .desktop-button { margin: 0; }
+.cosmic-time-display { font-size: clamp(1.4rem, 4vw, 2.7rem); color: #a6d9bc; }
+.cosmic-utility dl { display: grid; grid-template-columns: auto 1fr; gap: 0.55rem; }
+.cosmic-utility dd { margin: 0; }
+.cosmic-logs { padding-inline-start: 1.4rem; }
+.cosmic-logs li { padding: 0.55rem; border-bottom: 1px solid #344741; }
+.cosmic-logs small { color: #9ab9ad; }
+.cosmic-logs p { margin: 0.2rem 0; }
+.cosmic-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.15rem; margin-top: 0.6rem; }
+.cosmic-calendar .desktop-button { margin: 0; padding: 0.5rem 0; }
+.cosmic-calendar [aria-pressed="true"] { border-color: #9bd5b3; }
+.cosmic-stars { position: relative; background: radial-gradient(ellipse at 40% 20%, #162835, #070b13 70%); min-height: 14rem; overflow: hidden; }
+.cosmic-star-points { position: absolute; inset: 0; pointer-events: none; }
+.cosmic-star-points i { position: absolute; width: 2px; height: 2px; border-radius: 100%; background: #b9d3db; }
+.cosmic-star-eyes, .cosmic-star-silhouette { position: absolute; inset: 18% 22%; opacity: 0.5; animation: star-shape 3.5s ease both; }
+.cosmic-star-eyes { background: radial-gradient(ellipse 16% 6% at 28% 48%, #8aa3a4 12%, transparent), radial-gradient(ellipse 16% 6% at 72% 48%, #8aa3a4 12%, transparent); }
+.cosmic-star-silhouette { background: repeating-radial-gradient(#7d9b99 0 1px, transparent 1px 10px); clip-path: polygon(37% 12%, 50% 5%, 62% 13%, 65% 36%, 63% 45%, 79% 61%, 88% 90%, 14% 90%, 23% 62%, 40% 44%, 37% 33%); }
+@keyframes star-shape { from { opacity: 0; } }
+.cosmic-stars[data-subdued="true"] b { animation: none; opacity: 0.26; }
+.cosmic-star-message { position: absolute; inset: auto 0 12% 0; }
+.cosmic-standby { position: fixed; inset: 0; z-index: 78; background: #070b13; }
+.cosmic-standby .cosmic-stars { height: 100%; }
+.cosmic-standby > button { position: absolute; inset: auto 1rem 1rem auto; }
+.contaminated-desktop .desktop-brand { color: color-mix(in srgb, #526367, #6f8974 calc(var(--contamination, 0) * 100%)); }
+.contamination-cursor { pointer-events: none; position: absolute; z-index: 11; width: 0.75rem; height: 0.95rem; background: #86a29b; opacity: 0.29; clip-path: polygon(0 0, 0 100%, 30% 70%, 57% 100%, 75% 86%, 50% 62%, 100% 60%); }
+@media (prefers-reduced-motion: reduce) {
+  .cosmic-star-eyes, .cosmic-star-silhouette { animation: none; }
+  .contamination-cursor { display: none; }
+}
