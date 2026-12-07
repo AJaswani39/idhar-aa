@@ -1,3 +1,6 @@
+import OperatorOrientation from "./components/OperatorOrientation";
+import ContextHint from "./components/ContextHint";
+import { readOrientation, saveOrientation } from "./engine/tutorialEngine";
 import NullZone from "./components/NullZone";
 import { getNullZoneDelay, NULL_ZONE_CALL, NZ_STAGE } from "./engine/nullZoneEngine";
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
@@ -32,10 +35,11 @@ const bootMessages = [
   "mummyjaan.exe instance connected."
 ];
 
-function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicVolume, audioControls, discovered, onDiscover, onNewGame, onTitle }) {
+function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicVolume, audioControls, discovered, onDiscover, onNewGame, onTitle, onOrientation, preferences, onHintDismiss, onHintsChange }) {
   const [run, advance] = useReducer(reduceGamePhase, startImmediately, createRunState);
   const [visibleCount, setVisibleCount] = useState(1);
   const [collectionOpen, setCollectionOpen] = useState(false);
+  const [newGameOptions, setNewGameOptions] = useState(false);
   const { phase, scene, session, snapshot, endingId, dreadScene, failsafeScene } = run;
   const dispatch = useCallback((action) => advance({ type: "session", action }), []);
   const booting = phase === GAME_PHASES.BOOTING;
@@ -272,15 +276,22 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
       <main className="title-screen">
         <h1>IDHAR AA</h1>
         <p>A Cosmic Network Experience</p>
-        <button onClick={() => {
-          enableAudio();
-          advance({ type: "initialize" });
-        }}>
-          Initialize ConeOS
-        </button>
-        <button onClick={() => setCollectionOpen(true)}>Ending Collection</button>
+        {newGameOptions ? (
+          <section className="orientation-title-options" aria-label="First-time orientation">
+            <button onClick={onOrientation}>Complete Operator Orientation (Recommended)</button>
+            <button onClick={onNewGame}>Skip Orientation</button>
+            <button onClick={() => setNewGameOptions(false)}>Back</button>
+          </section>
+        ) : (
+          <>
+            <button onClick={() => preferences.outcome ? onNewGame() : setNewGameOptions(true)}>New Game</button>
+            <button onClick={onOrientation}>Operator Orientation</button>
+            <button onClick={() => setCollectionOpen(true)}>Ending Collection</button>
+          </>
+        )}
+        <label><input type="checkbox" checked={preferences.hints} onChange={(event) => onHintsChange(event.target.checked)} /> Contextual hints</label>
         {audioControls}
-        <small>Development Build 0.2.4</small>
+        <small>Development Build 0.2.6</small>
       </main>
     );
   }
@@ -309,6 +320,8 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
           <CosmicDesktop
             session={session}
             audioControls={audioControls}
+            preferences={preferences}
+            onHintDismiss={onHintDismiss}
             music={music}
             mix={mix}
             onMusicVolume={onMusicVolume}
@@ -344,6 +357,7 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
           <NullZone
             session={session}
             audioControls={audioControls}
+            contextHint={<ContextHint id="isolation" preferences={preferences} onDismiss={onHintDismiss} />}
             onAction={(type, id) => advance({ type: "null-zone", action: { type, id } })}
             onReturn={() => advance({ type: "return-to-coneos" })}
           />
@@ -412,8 +426,14 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
 export default function App() {
   const [run, setRun] = useState({ id: 0, startImmediately: false });
   const [mix, setMix] = useState(DEFAULT_MIX);
+  const [orientation, setOrientation] = useState(false);
+  const [preferences, setPreferences] = useState(readOrientation);
   const [discovered, setDiscovered] = useState(() => readEndings());
   const audioContextRef = useRef(null);
+
+  useEffect(() => {
+    saveOrientation(preferences);
+  }, [preferences]);
 
   useEffect(() => {
     saveEndings(discovered);
@@ -439,8 +459,26 @@ export default function App() {
   }, []);
 
   function startFresh(startImmediately) {
+    setOrientation(false);
     if (startImmediately) enableAudio();
     setRun((previous) => ({ id: previous.id + 1, startImmediately }));
+  }
+
+  const audioControls = <AudioControls mix={mix} onChange={setMix} />;
+  const onMusicVolume = (music, muted) => setMix((current) => ({
+    ...current, music: music ?? current.music, muted: muted ?? current.muted,
+  }));
+
+  function skipOrientation() {
+    setPreferences((current) => current.outcome ? current : { ...current, outcome: "skipped" });
+    startFresh(true);
+  }
+
+  if (orientation) {
+    return <OperatorOrientation mix={mix} audioControls={audioControls} onMusicVolume={onMusicVolume}
+      enableAudio={enableAudio} onSkip={skipOrientation} onComplete={startFresh}
+      onRecordCompletion={() => setPreferences((current) => ({ ...current, outcome: "completed" }))}
+      onTitle={() => startFresh(false)} />;
   }
 
   return (
@@ -450,13 +488,19 @@ export default function App() {
       audioContextRef={audioContextRef}
       enableAudio={enableAudio}
       mix={mix}
-      onMusicVolume={(music, muted) => setMix((current) => ({
-        ...current, music: music ?? current.music, muted: muted ?? current.muted,
-      }))}
-      audioControls={<AudioControls mix={mix} onChange={setMix} />}
+      onMusicVolume={onMusicVolume}
+      audioControls={audioControls}
       discovered={discovered}
       onDiscover={onDiscover}
-      onNewGame={() => startFresh(true)}
+      preferences={preferences}
+      onHintsChange={(hints) => setPreferences((current) => ({ ...current, hints }))}
+      onHintDismiss={(id) => setPreferences((current) => current.viewed.includes(id) ? current :
+        { ...current, viewed: [...current.viewed, id] })}
+      onOrientation={() => {
+        void enableAudio();
+        setOrientation(true);
+      }}
+      onNewGame={skipOrientation}
       onTitle={() => startFresh(false)}
     />
   );

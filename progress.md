@@ -23,3 +23,13 @@ Original prompt: Implement IDHAR AA v0.2.4 — Cosmic Audio Interference.
 - Added the Instance 0 danger soundtrack using the existing Tritonefinity score.
   Adaptive playback changes tempo at measure boundaries, reconciles via a
   stepped slowdown and fade, and cancels at the Death Gate.
+
+## v0.2.6 Operator Orientation
+
+- Added isolated training state and a preview-only audio path. The tutorial
+  stores completion, skips, contextual hint preferences and hint dismissals
+  separately from the ending collection.
+- Validated all nine objectives, skip and replay, keyboard and emulated touch
+  navigation, clean Chapter I handoff, and all four contextual hints in Chromium.
+  Also exercised the existing chapter, harmonic, adaptive audio and ending paths.
+- Remaining review: audible balance and testing on a physical touch device.

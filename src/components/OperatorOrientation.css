@@ -1,0 +1,27 @@
+.orientation-instructor, .orientation-guidance { margin: 0.75rem 1.25rem; }
+.orientation-instructor p { margin-block: 0.4rem; }
+.orientation-instructor > div, .orientation-guidance { color: #9fd7b3; }
+.orientation-workspace { min-height: 440px; }
+.orientation .desktop-icons { padding-block: 1rem; gap: 0.3rem; }
+.orientation .desktop-icon { padding-block: 0.4rem; }
+.orientation .desktop-icon[data-guided="true"], .orientation [aria-current="step"] { outline: 1px solid #6aba8c; }
+.orientation-window-button { background: #171e21; color: #c7d6d8; border: 1px solid #455357; padding: 0.45rem; }
+.orientation-sample { margin-block: 0.6rem; }
+.orientation-sample p, .orientation-message p { margin-block: 0.35rem; }
+.orientation-message { position: sticky; bottom: 0; z-index: 12; padding: 0.35rem 1rem; background: #101416; border-top: 1px solid #455357; }
+.orientation-message > p { color: #b4ccc3; font-size: 0.75rem; }
+.orientation-message .cosmic-font--cosmic-caps { font-size: clamp(1.5rem, 5vw, 3rem); }
+.orientation-checklist { padding-inline-start: 1.25rem; }
+.orientation-checklist .mission-objective { padding: 0.5rem; }
+.context-hint { padding: 0.55rem 0.8rem; margin-block: 0.5rem; border: 1px solid #455357; background: #151e21; }
+.context-hint p { margin-block: 0.3rem; }
+@media (max-width: 620px) {
+  .orientation .desktop-icons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; padding: 0.6rem; }
+  .orientation .desktop-window { top: 11rem; max-height: calc(100% - 11rem); }
+  .orientation-workspace { min-height: 620px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orientation .cosmic-font { animation: none; }
+}
+
+.orientation-title-options { display: grid; gap: 0.5rem; justify-items: center; }

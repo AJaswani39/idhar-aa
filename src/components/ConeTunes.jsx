@@ -6,7 +6,7 @@ function formatTime(seconds) {
   return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 }
 
-export default function ConeTunes({ player, session, mix, onVolume }) {
+export default function ConeTunes({ player, session, mix, onVolume, tracks = SOUNDTRACK, onTrainingAction }) {
   const state = useSyncExternalStore(player.subscribe, player.getSnapshot);
   const { track, position, duration, mode, infinite, initiator } = state;
   useEffect(() => {
@@ -34,14 +34,18 @@ export default function ConeTunes({ player, session, mix, onVolume }) {
         <div className="cone-tunes-buttons">
           <button className="desktop-button" disabled={blocked} onClick={() => player.navigate(-1)}>Previous</button>
           <button className="desktop-button" disabled={blocked || !track}
-            onClick={() => state.wantsPlay ? player.pause() : player.play()}>
+            onClick={() => {
+              const action = state.wantsPlay ? "pause" : "play";
+              player[action]();
+              onTrainingAction?.(action);
+            }}>
             {state.wantsPlay ? "Pause" : "Play"}
           </button>
           <button className="desktop-button" disabled={blocked} onClick={() => player.navigate(1)}>Next</button>
-          <button className="desktop-button" disabled={!track || Boolean(initiator)} onClick={player.stop}>Stop</button>
+          <button className="desktop-button" disabled={!track || Boolean(initiator)} onClick={() => { player.stop(); onTrainingAction?.("stop"); }}>Stop</button>
           <label className="cone-tunes-repeat">
             <span className="cone-tunes-sr-only">Repeat mode</span>
-            <select value={state.repeat} disabled={infinite || Boolean(initiator)} onChange={(event) => player.setRepeat(event.target.value)}>
+            <select value={state.repeat} disabled={infinite || Boolean(initiator)} onChange={(event) => { player.setRepeat(event.target.value); onTrainingAction?.("repeat"); }}>
               <option value="off">Repeat Off</option>
               <option value="all">Repeat All</option>
               <option value="one">Repeat One</option>
@@ -59,19 +63,23 @@ export default function ConeTunes({ player, session, mix, onVolume }) {
         <label className="cone-tunes-volume">
           Music volume
           <input type="range" min="0" max="100" value={Math.round(mix.music * 100)}
-            onChange={(event) => onVolume(Number(event.target.value) / 100)} />
+            onChange={(event) => { onVolume(Number(event.target.value) / 100); onTrainingAction?.("volume"); }} />
         </label>
-        <label><input type="checkbox" checked={mix.muted} onChange={(event) => onVolume(undefined, event.target.checked)} /> Mute all audio</label>
+        <label><input type="checkbox" checked={mix.muted} onChange={(event) => { onVolume(undefined, event.target.checked); onTrainingAction?.("mute"); }} /> Mute all audio</label>
       </section>
       <section aria-label="Track library">
         <h3>Track library</h3>
         <ul>
-          {SOUNDTRACK.map((entry) => {
+          {tracks.map((entry) => {
             const availability = trackAvailability(entry, session);
             return (
               <li key={entry.id}>
                 <button className="desktop-button" aria-current={track === entry ? "true" : undefined}
-                  disabled={blocked || availability !== "Playable"} onClick={() => player.play(entry)}>
+                  disabled={blocked || availability !== "Playable"} onClick={() => {
+                    player.play(entry);
+                    onTrainingAction?.("select-track");
+                    onTrainingAction?.("play");
+                  }}>
                   {entry.title}
                 </button>
                 <small>{availability === "Playable" ? `${entry.timeSignature} · ${entry.duration ? formatTime(entry.duration) : "Duration loads on play"}` : availability}</small>

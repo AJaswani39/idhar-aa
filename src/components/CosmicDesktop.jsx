@@ -1,3 +1,4 @@
+import ContextHint from "./ContextHint";
 import ConeTunes, { ConeTunesTaskbar } from "./ConeTunes";
 import AnticipationButton from "./AnticipationButton";
 import { DREAD_EVENTS, FINAL_REPORT } from "../engine/dreadEngine";
@@ -58,6 +59,7 @@ const terminalApplication = { id: "terminal", name: "ConeOS Terminal", icon: "‚å
 function CosmicDesktop({
   session,
   audioControls,
+  preferences, onHintDismiss,
   music, mix, onMusicVolume, musicCommunication, onDismissMusicCommunication,
   communicationId,
   anticipationEnabled,
@@ -528,6 +530,8 @@ function closeArchive() {
             </header>
 
             <div key={activeApp} className="window-content">
+              {(activeApp === "terminal" || activeApp === "diagnostics" || (activeApp === "files" && archiveOpen)) &&
+                <ContextHint id={activeApp === "files" ? "archives" : activeApp} preferences={preferences} onDismiss={onHintDismiss} />}
               {renderApplication()}
             </div>
           </section>

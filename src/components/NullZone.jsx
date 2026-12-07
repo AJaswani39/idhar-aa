@@ -145,7 +145,7 @@ function ReconnectionReport({ stage, onReturn, audioControls }) {
   );
 }
 
-export default function NullZone({ session, onAction, onReturn, audioControls }) {
+export default function NullZone({ session, onAction, onReturn, audioControls, contextHint }) {
   const [section, setSection] = useState(SECTIONS[0]);
   const heading = useRef(null);
   useEffect(() => { heading.current?.focus(); }, []);
@@ -171,6 +171,7 @@ export default function NullZone({ session, onAction, onReturn, audioControls })
         </div>
       </header>
       {audioControls}
+      {contextHint}
       <dl className="nz-telemetry" aria-live="polite">
         <div><dt>LOCAL CONNECTIONS</dt><dd>0</dd></div>
         <div><dt>EXTERNAL CONNECTIONS</dt><dd>0</dd></div>
