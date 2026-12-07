@@ -1,11 +1,11 @@
 import { useEffect } from "react";
 
-export default function useAnticipation(cue, onAnticipate) {
+export default function useAnticipation(cue, onAnticipate, delay = 1100) {
   useEffect(() => {
     if (!cue || !onAnticipate) return;
     const timer = setTimeout(() => {
       if (!document.hidden) onAnticipate(cue);
-    }, 1100);
+    }, delay);
     return () => clearTimeout(timer);
-  }, [cue, onAnticipate]);
+  }, [cue, delay, onAnticipate]);
 }

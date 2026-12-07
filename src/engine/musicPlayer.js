@@ -64,7 +64,7 @@ export function createMusicPlayer({ mixer, enableAudio, tracks = SOUNDTRACK, can
     snapshot = {
       track, position: current ? offsetOf(current) : position, duration: duration(), playing: Boolean(current), wantsPlay,
       repeat, infinite: Boolean(infinite && track?.infiniteSource), shuffle, loading: Boolean(pending), error,
-      mode: statusMode,
+      mode: statusMode, interruptionActive: Boolean(interruption),
       blocked: interruptions.has("phase") || INTERRUPTION[interruption] >= INTERRUPTION.STOP,
       status: statuses[statusMode], manualStart,
     };

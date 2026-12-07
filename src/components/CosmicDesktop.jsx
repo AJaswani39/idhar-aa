@@ -1,3 +1,4 @@
+import { PresenceReadout, PresenceShadow } from "./PresencePresentation";
 import { HorrorPresentation } from "./HorrorIntrusion";
 import { proximityText } from "../engine/horrorDirector";
 import { CosmicRegistry, InstanceConversation, OriginArchives } from "./ChapterV";
@@ -62,7 +63,7 @@ const terminalApplication = { id: "terminal", name: "ConeOS Terminal", icon: "‚å
 function CosmicDesktop({
   session,
   audioControls,
-  onAppChange, horrorSettings, intrusion, intensity, horrorNotice, corruption, pursuitStill,
+  onAppChange, onPresenceAction, presence, presenceMessage, horrorSettings, intrusion, intensity, horrorNotice, corruption, pursuitStill,
   preferences, onHintDismiss,
   music, mix, onMusicVolume, musicCommunication, onDismissMusicCommunication,
   communicationId,
@@ -211,6 +212,7 @@ function CosmicDesktop({
   }
 
   function readDocument(document) {
+  if (story.recoveredDocuments.includes(document.id)) onPresenceAction(`document:${document.id}`);
   setSelectedDocument(document);
 
   dispatch({ type: "recover-document", id: document.id });
@@ -239,6 +241,7 @@ function openArchives() {
 }
 
 function readArchive(document) {
+  if (classifiedOpened.includes(document.id)) onPresenceAction(`document:${document.id}`);
   dispatch({ type: "open-archive", id: document.id, now: performance.now() });
 }
 
@@ -381,6 +384,7 @@ function closeArchive() {
             {postIsolation && <p className="system-label">ASSOCIATED OPERATOR: YOU</p>}
 
             <AnticipationButton cue="anticipate-termination" onAnticipate={onAnticipate}
+              onPresence={story.chapter >= 3 && anticipationEnabled ? onPresenceAction : undefined}
               className="desktop-button" onClick={terminateInstance}>
               {postIsolation ? "Request Separation" : "Terminate Instance 0"}
             </AnticipationButton>
@@ -483,13 +487,15 @@ function closeArchive() {
 
   return (
     <main className="cosmic-desktop" data-pursuit-still={pursuitStill}
-      style={{ "--pursuit-corruption": corruption }}>
+      style={{ "--pursuit-corruption": corruption,
+        "--presence-dark": (presence?.frames[presence.frame]?.dark ?? 0) * (intensity.disableJumpscares ? 0.5 : 1) }}>
 
       <div
         className="desktop-workspace"
         ref={workspaceRef}
       >
         {intrusion?.id === "phantom" && <HorrorPresentation active={intrusion} settings={intensity} chapter={story.chapter} />}
+        <PresenceShadow active={presence} chapter={story.chapter} settings={intensity} />
         <div className="desktop-brand">
           ConeOS
           <small>{postIsolation ? "Recovery Operator 002" : "Research Workstation 001"}</small>
@@ -561,6 +567,7 @@ function closeArchive() {
                 <ContextHint id={activeApp === "files" ? "archives" : activeApp} preferences={preferences} onDismiss={onHintDismiss} />}
               {renderApplication()}
               </div>
+              <PresenceReadout active={presence} app={activeApp} inside />
               {intrusion?.id === "window" && intrusion.app === activeApp &&
                 <HorrorPresentation active={intrusion} settings={intensity} />}
             </div>
@@ -568,6 +575,7 @@ function closeArchive() {
         )}
       </div>
 
+      <PresenceReadout active={presence} app={activeApp} communication={presenceMessage} />
       {horrorNotice}
       {musicCommunication && !communication && (
         <CosmicCommunication message={musicCommunication} onDismiss={onDismissMusicCommunication} />

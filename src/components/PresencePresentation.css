@@ -1,0 +1,28 @@
+.presence-shadow {
+  position: absolute; z-index: 1; pointer-events: none; inset: 5rem 13% auto auto;
+  width: clamp(6rem, 18vw, 18rem); height: clamp(13rem, 32vw, 29rem);
+  background: linear-gradient(145deg, #3a5549, #182622 60%, transparent);
+  clip-path: polygon(37% 3%, 55% 0, 65% 8%, 70% 23%, 66% 34%, 79% 45%, 90% 72%, 100% 96%, 0 100%, 13% 69%, 21% 48%, 35% 35%, 29% 20%, 30% 10%);
+  filter: blur(7px); opacity: 0.25; animation: presence-appear 1.3s ease-out both;
+}
+.presence-shadow[data-clear="true"] { opacity: 0.52; filter: blur(3px); animation-duration: 3s; }
+.presence-shadow[data-static="true"] { opacity: 0.22; animation: none; }
+@keyframes presence-appear { from { opacity: 0; } }
+.cosmic-desktop[data-pursuit-still] .desktop-workspace {
+  box-shadow: inset 0 0 100vmax rgb(0 0 0 / var(--presence-dark, 0));
+  transition: box-shadow 3s ease, background-color 1.8s ease;
+}
+.presence-readout {
+  position: fixed; z-index: 15; inset: auto 1rem 4.25rem auto; max-width: calc(100vw - 2rem);
+  pointer-events: none; padding: 0.7rem 1rem; border-left: 1px solid #537466;
+  background: #101b19ed; color: #b2cbbf; font: 0.75rem "Courier New", monospace;
+}
+.presence-readout p { margin: 0; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) {
+  .presence-shadow, .presence-readout .cosmic-font { animation: none; }
+  .cosmic-desktop[data-pursuit-still] .desktop-workspace { transition: none; }
+}
+
+.horror-preview-stage .presence-readout { position: absolute; bottom: 1rem; }
+
+.presence-readout--window { position: absolute; inset: 0.45rem 0.45rem auto auto; }

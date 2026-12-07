@@ -74,3 +74,17 @@ Original prompt: Implement IDHAR AA v0.2.4 — Cosmic Audio Interference.
 - The Director owns eligibility and cooldowns. Silence cancels future starts,
   current and queued loops, and the reprise. The development horror
   soundboard can audition each stage and exercise cancellation independently.
+
+## v0.3.4 — The Presence Update
+
+- Presence runs alongside the Horror Director. It observes bounded in-game
+  interaction history and varies the cooldown, selection, and sequence
+  independently. It leaves story data untouched.
+- The Unanswered Connection, Behind the Window, The Repeated Investigation,
+  The Silent Manifestation, and Nothing Happened use reversible local effects.
+  The Null Zone and Operator Orientation retain their existing presentation.
+- The ambient bus shares the existing master mix, with at most three filtered
+  voices. Document and application state stay mounted. Genuine audio, major
+  scenes, pursuit, and punishment phases cancel Presence on the priority path.
+- The development horror soundboard hosts presence previews and a preview log.
+  There is a separate persistent Atmospheric audio setting.

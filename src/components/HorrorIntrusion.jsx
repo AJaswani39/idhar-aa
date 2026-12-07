@@ -13,6 +13,8 @@ export function HorrorSettings({ settings, onChange }) {
       </select></label>
       <label><input type="checkbox" checked={settings.disableJumpscares}
         onChange={(event) => onChange({ ...settings, disableJumpscares: event.target.checked })} /> Disable jumpscares</label>
+      <label><input type="checkbox" checked={settings.atmosphericAudio}
+        onChange={(event) => onChange({ ...settings, atmosphericAudio: event.target.checked })} /> Atmospheric audio</label>
     </details>
   );
 }

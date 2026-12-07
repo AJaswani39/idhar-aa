@@ -1,3 +1,6 @@
+import { createPresenceAudio } from "../engine/presenceAudio";
+import { presenceFrames, presenceCommunication, PRESENCE_LABELS } from "../engine/presenceEngine";
+import { PresenceReadout, PresenceShadow } from "./PresencePresentation";
 import { corruptionProfile } from "../engine/tritoneCorruption";
 import { useEffect, useRef, useState } from "react";
 import { createAudioMixer, DEFAULT_MIX } from "../engine/audioMixer";
@@ -13,6 +16,8 @@ export default function HorrorSoundboard() {
   const [settings, setSettings] = useState(DEFAULT_HORROR);
   const [mix, setMix] = useState(DEFAULT_MIX);
   const [active, setActive] = useState(null);
+  const [presence, setPresence] = useState(null);
+  const [eventLog, setEventLog] = useState([]);
   const [status, setStatus] = useState("Ready");
   const [app, setApp] = useState("files");
   const [tempo, setTempo] = useState(83);
@@ -21,6 +26,7 @@ export default function HorrorSoundboard() {
   const timer = useRef(null);
   const run = useRef(0);
   const [mixer] = useState(createAudioMixer);
+  const [presenceAudio] = useState(() => createPresenceAudio(mixer));
   const [audio] = useState(() => createCosmicAudioPlayer({ preview: true, mixer }));
   const [music] = useState(() => createMusicPlayer({ mixer, enableAudio, cancelAudio: audio.cancel }));
 
@@ -38,12 +44,13 @@ export default function HorrorSoundboard() {
   useEffect(() => () => {
     run.current += 1;
     clearTimeout(timer.current);
+    presenceAudio.stop();
     audio.dispose();
     music.dispose();
     mixer.dispose();
     context.current?.close().catch(() => {});
     context.current = null;
-  }, [audio, mixer, music]);
+  }, [audio, mixer, music, presenceAudio]);
 
   function stop() {
     run.current += 1;
@@ -52,8 +59,12 @@ export default function HorrorSoundboard() {
     music.release("preview-gap");
     music.release("preview");
     music.stop();
+    presenceAudio.stop();
+    setPresence(null);
     setActive(null);
     setStatus("Preview stopped");
+    setEventLog((entries) => [...entries.slice(-12), "Preview cancelled; all pending frames cleared."]);
+
   }
 
   function preview(id) {
@@ -97,6 +108,47 @@ export default function HorrorSoundboard() {
       music.play(SOUNDTRACK.find(({ id: trackId }) => trackId === "tritonefinity"));
       timer.current = setTimeout(() => frame(0), 1400);
     } else frame(0);
+  }
+
+  function previewPresence(id) {
+    stop();
+    const ticket = run.current;
+    const ready = enableAudio();
+    const roll = settings.intensity === "ATMOSPHERIC" ? 0.12 : settings.intensity === "STANDARD" ? 0.55 : 0.82;
+    const frames = id === "ambient" ? [
+      { duration: 4100, texture: "drone", ambient: 0.65 },
+      { duration: 4100, texture: "resonance", ambient: 0.62 },
+      { duration: 4500, texture: "descent", ambient: 0.57 },
+    ] : id === "chime" ? [{ duration: 2700, harmonic: "NORMAL_CONNECTION" }] :
+      presenceFrames(id, { roll, app, trigger: "hover" });
+    setStatus(PRESENCE_LABELS[id] ?? (id === "chime" ? "Unanswered chime only" : "Ambient layers"));
+    setEventLog((entries) => [...entries.slice(-12),
+      `Preview eligible by selection · ${settings.intensity} · uses an isolated clock`]);
+
+    function show(index) {
+      if (run.current !== ticket) return;
+      const frame = frames[index];
+      if (!frame) {
+        presenceAudio.stop();
+        audio.cancel();
+        setPresence(null);
+        setStatus("Presence preview complete");
+        setEventLog((entries) => [...entries.slice(-12), "Encounter resolved; gameplay cooldown not applied to previews."]);
+        return;
+      }
+      const current = { id, serial: ticket, frame: index, frames, app };
+      const reply = presenceCommunication(current);
+      setPresence(current);
+      setEventLog((entries) => [...entries.slice(-12), `Stage ${index + 1} · ${frame.duration} ms`]);
+      void ready.then((ctx) => {
+        if (run.current !== ticket) return;
+        const cue = reply?.harmonic ?? (settings.atmosphericAudio ? frame.harmonic : null);
+        presenceAudio.update(ctx, settings.atmosphericAudio && !mix.muted && !cue ? frame.texture : undefined, frame.ambient);
+        if (cue) audio.play(ctx, cue);
+      });
+      timer.current = setTimeout(() => show(index + 1), frame.duration);
+    }
+    show(0);
   }
 
   return (
@@ -149,7 +201,23 @@ export default function HorrorSoundboard() {
           }}>Preview reconciliation</button>
         </div>
       </fieldset>
+      <fieldset>
+        <legend>Presence encounters</legend>
+        <div className="soundboard-play">
+          {Object.entries(PRESENCE_LABELS).map(([id, label]) =>
+            <button key={id} onClick={() => previewPresence(id)}>{label}</button>)}
+          <button onClick={() => previewPresence("chime")}>Unanswered chime only</button>
+          <button onClick={() => previewPresence("ambient")}>Ambient layers</button>
+          <button onClick={stop}>Cancel Presence Preview</button>
+        </div>
+        <details><summary>Preview event log</summary><ol>{eventLog.map((entry, index) => <li key={index}>{entry}</li>)}</ol></details>
+      </fieldset>
       <div className="horror-preview-stage">
+        {presence && <>
+          <PresenceShadow active={presence} chapter={5} settings={settings} />
+          <PresenceReadout active={presence} app={app} inside />
+          <PresenceReadout active={presence} communication={presenceCommunication(presence)} />
+        </>}
         {active && <HorrorPresentation active={active} settings={settings} chapter={5} inline />}
       </div>
       <p role="status">{status}</p>
@@ -158,6 +226,7 @@ export default function HorrorSoundboard() {
         <button onClick={() => {
           stop();
           setSettings(DEFAULT_HORROR);
+          setEventLog([]);
           setMix(DEFAULT_MIX);
           setApp("files");
           setTempo(83);

@@ -5,7 +5,7 @@ export const HORROR_SETTINGS = {
   VENGEANCE: { label: "Con Badi Vengeance", probability: 0.7, rest: 27000, visibility: 0.65 },
 };
 const KEY = "idhar-aa.horror";
-export const DEFAULT_HORROR = { intensity: "STANDARD", disableJumpscares: false };
+export const DEFAULT_HORROR = { intensity: "STANDARD", disableJumpscares: false, atmosphericAudio: true };
 const WINDOWS = { files: "betu, idhar dekho.", terminal: "i am talking to you, betu.", music: "INSTANCE 0 COMMUNICATION HAS PRIORITY" };
 
 export function readHorrorSettings() {
@@ -14,6 +14,7 @@ export function readHorrorSettings() {
     return {
       intensity: Object.hasOwn(HORROR_SETTINGS, saved?.intensity) ? saved.intensity : DEFAULT_HORROR.intensity,
       disableJumpscares: saved?.disableJumpscares === true,
+      atmosphericAudio: saved?.atmosphericAudio !== false,
     };
   } catch {
     return DEFAULT_HORROR;
@@ -78,7 +79,7 @@ export function chooseIntrusion(run, signal, input) {
   if (signal === "disregard" && ["warning", "final-warning"].includes(horror.notice) && session.displeasure >= 80) candidates.push("keenchh");
   if (signal === "observe" && adaptive && session.displeasure >= 95) candidates.push("brink");
   if ((signal === "proximity" || signal === "observe") && session.behavior.locationQueries >= 3 && session.story.chapter >= 3) candidates.push("proximity");
-  if (quiet && since >= profile.rest && roll < profile.probability) {
+  if (!run.presence?.active && quiet && since >= profile.rest && roll < profile.probability) {
     if (signal === "close-files" || (signal === "observe" && !app)) candidates.push("phantom");
     if (signal === "observe" && session.story.chapter >= 2 && WINDOWS[app] && settings.intensity !== "ATMOSPHERIC") candidates.push("window");
   }

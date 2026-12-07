@@ -1,3 +1,4 @@
+import { advancePresence, cancelPresence, createPresenceState, observePresence, presenceBlocked } from "./presenceEngine.js";
 import { advanceIntrusion, chooseIntrusion, createHorrorState, horrorBlocked, startIntrusion, HORROR_EVENTS } from "./horrorDirector.js";
 import { CHAPTER_V_CONCLUSION, reduceChapterV } from "./chapterVEngine.js";
 import { applyRendererFrame, canRestoreRenderer, DIAGNOSTIC_SAMPLES, FAILSAFE_SCENES } from "./rendererEngine.js";
@@ -37,6 +38,7 @@ export function createRunState(startImmediately = false) {
     phase: startImmediately ? PHASE.BOOTING : PHASE.TITLE,
     session: createCosmicSession(),
     horror: createHorrorState(),
+    presence: createPresenceState(),
     snapshot: null,
     endingId: null,
     scene: 0,
@@ -127,6 +129,29 @@ export function getSceneDuration(run) {
 }
 
 export function reduceGamePhase(run, action) {
+  const next = reduceHorror(run, action);
+  const input = action.input ?? action.horrorInput;
+  const block = presenceBlocked(next, input);
+  let presence = next.presence;
+  if (block) {
+    presence = cancelPresence(presence, block, input?.now ?? action.now);
+    if (presence.lastTick !== null) presence = { ...presence, lastTick: null };
+    if (block === "communication" && input?.now !== undefined && presence.lastCommunication !== input.now) {
+      presence = { ...presence, lastCommunication: input.now };
+    }
+  }
+  if (action.type === "presence-cancel") presence = cancelPresence(presence, action.reason, action.now);
+  if (action.type === "presence-frame" && !block) {
+    presence = advancePresence(presence, action.serial, action.frame, action.now);
+  }
+  if (action.type === "presence-action" || (action.type === "horror-check" && action.signal === "observe")) {
+    presence = observePresence({ ...next, presence }, action.signal,
+      input && { ...input, roll: input.presenceRoll ?? input.roll });
+  }
+  return presence === next.presence ? next : { ...next, presence };
+}
+
+function reduceHorror(run, action) {
   let next = reducePhase(run, action);
   if (next.horror.active && (next.phase !== PHASE.PLAYING || horrorBlocked(next.session) ||
       (["phantom", "pursuitGap", "reprise"].includes(next.horror.active.id) && next.session.behavior.messages.length > 0))) {
