@@ -30,6 +30,7 @@ import { EndingCollection, EndingScreen } from "./components/EndingScreens";
 import useCosmicNarrative from "./useCosmicNarrative";
 import "./App.css";
 import CosmicMessage from "./components/CosmicMessage";
+import { accessFor, referenceSampleAllowed } from "./engine/intranet";
 import { selectSystemView } from "./engine/systemServices";
 import { SystemPanel } from "./components/SystemServices";
 import CosmicDesktop from "./components/CosmicDesktop";
@@ -74,6 +75,7 @@ function GameRun({ startImmediately, firmware, onFirmware, audioContextRef, enab
   const [mixer] = useState(createAudioMixer);
   const [presenceAudio] = useState(() => createPresenceAudio(mixer));
   const [presenceVoice] = useState(() => createCosmicAudioPlayer({ mixer }));
+  const [referenceVoice] = useState(() => createCosmicAudioPlayer({ preview: true, mixer }));
   const [audioPlayer] = useState(() => createCosmicAudioPlayer({ mixer }));
   const [music] = useState(() => createMusicPlayer({ mixer, enableAudio, cancelAudio: audioPlayer.cancel }));
   const appRef = useRef(null);
@@ -92,11 +94,12 @@ function GameRun({ startImmediately, firmware, onFirmware, audioContextRef, enab
   }, [horrorInput]);
   const onAppChange = useCallback((app) => {
     const previous = appRef.current;
+    if (app !== "browser") referenceVoice.cancel();
     appRef.current = app;
     if (app || previous) advance({ type: "horror-window", app });
     if (!app && previous === "files") advance({ type: "horror-check", signal: "close-files", input: horrorInput() });
     onPresenceAction(`app:${app ?? "desktop"}`);
-  }, [horrorInput, onPresenceAction]);
+  }, [horrorInput, onPresenceAction, referenceVoice]);
   const activeHorror = desktopReady ? horror.active : null;
   const horrorEvent = activeHorror ? HORROR_EVENTS[activeHorror.id] : null;
   const horrorFrame = horrorEvent?.frames[activeHorror.frame];
@@ -159,6 +162,7 @@ function GameRun({ startImmediately, firmware, onFirmware, audioContextRef, enab
     const onAccepted = audioMode === AUDIO_CONTEXT.GAMEPLAY && desktopReady ? (entry) => {
       presenceAudio.stop();
       presenceVoice.cancel();
+      referenceVoice.cancel();
       mixer.setPresenceMusic(1);
       const interruption = harmonicInterruption(entry);
       music.interrupt(key, interruption);
@@ -168,15 +172,16 @@ function GameRun({ startImmediately, firmware, onFirmware, audioContextRef, enab
       return () => music.release(sounding);
     } : undefined;
     return playCosmicCue(audioPlayer, audioContextRef.current, signature, event, onAccepted, dialogue);
-  }, [audioContextRef, audioPlayer, audioMode, desktopReady, mixer, music, presenceAudio, presenceVoice]);
+  }, [audioContextRef, audioPlayer, audioMode, desktopReady, mixer, music, presenceAudio, presenceVoice, referenceVoice]);
 
   useLayoutEffect(() => () => {
     music.dispose();
     audioPlayer.dispose();
     presenceAudio.stop();
     presenceVoice.dispose();
+    referenceVoice.dispose();
     mixer.dispose();
-  }, [audioPlayer, mixer, music, presenceAudio, presenceVoice]);
+  }, [audioPlayer, mixer, music, presenceAudio, presenceVoice, referenceVoice]);
 
   useLayoutEffect(() => {
     mixer.setMix(mix);
@@ -279,6 +284,17 @@ function GameRun({ startImmediately, firmware, onFirmware, audioContextRef, enab
   const cueEvent = dialogue ? chapterCall.eventId : gameplayCue?.event;
   const conclusionCue = conclusionCommunication?.harmonic;
   const conclusionEvent = conclusionCommunication?.eventId;
+  const referenceAllowed = audioMode === AUDIO_CONTEXT.GAMEPLAY && desktopReady && !majorEvent &&
+    !audioClaimed && !heardMusic && !activePresence && !activeHorror && !communicationId && !mix.muted;
+  useLayoutEffect(() => {
+    if (!referenceAllowed) referenceVoice.cancel();
+  }, [referenceAllowed, referenceVoice]);
+
+  function playReference(id) {
+    if (referenceAllowed && appRef.current === "browser" && referenceSampleAllowed(id, accessFor(session))) {
+      referenceVoice.play(audioContextRef.current, id, {});
+    }
+  }
 
   useEffect(() => {
     if (audioMode === AUDIO_CONTEXT.HORROR) {
@@ -495,7 +511,7 @@ function GameRun({ startImmediately, firmware, onFirmware, audioContextRef, enab
         <HorrorSettings settings={horrorSettings} onChange={setHorrorSettings} />
         {audioControls}
         <button onClick={() => onSystem("bios")}>Open Cosmic BIOS (F2 / F12)</button>
-        <small>Development Build 0.3.6</small>
+        <small>Development Build 0.3.7</small>
       </main>
     );
   }
@@ -569,6 +585,9 @@ function GameRun({ startImmediately, firmware, onFirmware, audioContextRef, enab
             onRendererAction={onRendererAction}
             onChapterV={(action) => advance({ type: "chapter-v", action, now: performance.now() })}
             chapterBlocked={majorEvent || session.renderer.active}
+            onReferencePlay={playReference}
+            onReferenceStop={referenceVoice.cancel}
+            referenceAllowed={referenceAllowed}
             onDiagnosticPlay={playDiagnostic}
             onDiagnosticAnswer={answerDiagnostic}
             onDiagnosticStop={audioPlayer.cancel}

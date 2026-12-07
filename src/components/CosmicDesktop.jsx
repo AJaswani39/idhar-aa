@@ -6,6 +6,8 @@ import { HorrorPresentation } from "./HorrorIntrusion";
 import { proximityText } from "../engine/horrorDirector";
 import { CosmicRegistry, InstanceConversation, OriginArchives } from "./ChapterV";
 import ContextHint from "./ContextHint";
+import ConeBrowser from "./ConeBrowser";
+import { accessFor, browserReducer, createBrowser, loadBookmarks, saveBookmarks } from "../engine/intranet";
 import ConeTunes, { ConeTunesTaskbar } from "./ConeTunes";
 import AnticipationButton from "./AnticipationButton";
 import { DREAD_EVENTS, FINAL_REPORT } from "../engine/dreadEngine";
@@ -17,7 +19,7 @@ import ConeTerminal from "./ConeTerminal";
 import CosmicCommunication from "./CosmicCommunication";
 import { BEHAVIOR_MESSAGES } from "../engine/behaviorEngine";
 import { COSMIC_EVENTS } from "../engine/cosmicEventEngine";
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect, useReducer } from "react";
 import { COSMIC_ACTIONS } from "../engine/cosmicEngine";
 import "./CosmicDesktop.css";
 import ConeMail from "./ConeMail";
@@ -34,6 +36,7 @@ import {
 
 const applications = [
   { id: "music", name: "ConeTunes", icon: "♫" },
+  { id: "browser", name: "ConeBrowser", icon: "⌘" },
   {
     id: "files",
     name: "File Explorer",
@@ -74,7 +77,7 @@ function CosmicDesktop({
   onPostIsolationInvestigate,
   onRendererAction,
   onChapterV, chapterBlocked,
-  onDiagnosticPlay,
+  onDiagnosticPlay, onReferencePlay, onReferenceStop, referenceAllowed,
   onDiagnosticAnswer,
   onDiagnosticStop,
   dispatch,
@@ -84,6 +87,8 @@ function CosmicDesktop({
   displeasure,
 }) {
   const [activeApp, setActiveApp] = useState(null);
+  const [browser, sendBrowser] = useReducer(browserReducer, undefined, () => createBrowser(loadBookmarks()));
+  useEffect(() => { saveBookmarks(browser.saved); }, [browser.saved]);
   const [taskResponse, setTaskResponse] = useState("");
   const [networkResponse, setNetworkResponse] = useState("");
   const { story, classifiedOpened, sealedOpened, sealedCorrupted, triggeredEvents, selectedArchiveId } = session;
@@ -276,6 +281,10 @@ function closeArchive() {
       systemView={systemView} clockFormat={system.firmware.clockFormat} blocked={utilitiesBlocked} onPower={onPower} onAction={onPresenceAction} onSystem={onSystem} powerBlocked={systemView.live.restrained} />;
 
     switch (activeApp) {
+      case "browser":
+        return <ConeBrowser state={browser} send={sendBrowser} access={accessFor(session)} view={systemView}
+          encounter={presence} communicationId={communicationId} onBrowse={onPresenceAction}
+          playSample={onReferencePlay} stopSample={onReferenceStop} sampleAllowed={referenceAllowed} />;
       case "origins":
         return <OriginArchives state={session.chapterV} dispatch={onChapterV} />;
       case "registry":
@@ -551,7 +560,7 @@ function closeArchive() {
         {activeApp && (
           <section
             className={`desktop-window ${
-              activeApp === "mail" ? "desktop-window-wide" : ""
+              ["mail", "browser"].includes(activeApp) ? "desktop-window-wide" : ""
             }`}
             style={{
               transform: `translate(
@@ -601,7 +610,8 @@ function closeArchive() {
         )}
       </div>
 
-      <PresenceReadout active={presence} app={activeApp} communication={presenceMessage} />
+      <PresenceReadout active={presence} app={activeApp}
+        communication={activeApp === "browser" && presence?.id.startsWith("intranet-") ? null : presenceMessage} />
       {horrorNotice}
       {musicCommunication && !communication && (
         <CosmicCommunication message={musicCommunication} onDismiss={onDismissMusicCommunication} />

@@ -118,3 +118,13 @@ the current run. A typed event log keeps evidence after Presence restores live
 state. Shutdown stages and startup diagnostics are confined to the fictional
 workstation. The development soundboard can reproduce each systemic encounter
 against an isolated run.
+
+## v0.3.7 Cosmic Intranet
+
+- ConeBrowser runs from a local catalog. Tabs and browsing history are run-local,
+  and the bookmark store saves only fictional destinations on this device.
+- One authorization policy controls navigation, search, feeds, and harmonic
+  reference entries. Safe samples reuse the game mixer and yield to existing audio.
+- Intranet encounters share Presence eligibility and cancellation. Selected
+  evidence enters the shared event log. The developer panel uses isolated state
+  for chapter gates, encounters, and system telemetry.

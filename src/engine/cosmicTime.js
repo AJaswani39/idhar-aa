@@ -87,10 +87,10 @@ export function reduceContamination(before, next, action) {
   }
   if (encounter && changed && frame?.log) {
     entries.push({ id: `encounter-${encounter.serial}-${encounter.frame}`, text: frame.log,
-      category: frame.clock ? "TEMPORAL" : "MANIFESTATION",
-      kind: frame.clock ? "TEMPORAL_ANOMALY" : "MANIFESTATION_DETECTED",
-      service: frame.clock ? "cosmictime.sys" : "presence.sys",
-      ...(frame.clock?.mode === "reversed" ? { time: "03:69:420" } : {}),
+      category: frame.eventCategory ?? (frame.clock ? "TEMPORAL" : "MANIFESTATION"),
+      kind: frame.intranet ? "INTRANET_ANOMALY" : frame.clock ? "TEMPORAL_ANOMALY" : "MANIFESTATION_DETECTED",
+      service: frame.intranet ? "ConeBrowser" : frame.clock ? "cosmictime.sys" : "presence.sys",
+      ...(frame.clock?.mode === "reversed" || frame.intranet === "thread" ? { time: "03:69:420" } : {}),
     });
   }
   if (changed && frame?.reply) {

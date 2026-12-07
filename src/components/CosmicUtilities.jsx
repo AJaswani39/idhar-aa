@@ -1,25 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { CONTAMINATION_LEVELS, cosmicTimeText } from "../engine/cosmicTime";
+import { CONTAMINATION_LEVELS } from "../engine/cosmicTime";
 import CosmicMessage from "./CosmicMessage";
 import "./CosmicUtilities.css";
 
-function useClockText(clock) {
-  const [now, setNow] = useState(() => performance.now());
-  useEffect(() => {
-    if (clock.mode === "frozen" || clock.display !== null) return;
-    const timer = setInterval(() => setNow(performance.now()), 250);
-    return () => clearInterval(timer);
-  }, [clock.display, clock.mode]);
-  return cosmicTimeText(clock, Math.max(now, clock.anchor ?? 0));
-}
-
-function formatClock(time, format) {
-  return format === "12" ? time.replace(/^([01]\d|2[0-3]):([0-5]\d:[0-5]\d)$/, (_, hours, rest) =>
-    `${Number(hours) % 12 || 12}:${rest} ${Number(hours) < 12 ? "AM" : "PM"}`) : time;
-}
+import { useClockText } from "./useClockText";
 
 export function CosmicClock({ clock, onOpen, format }) {
-  const text = formatClock(useClockText(clock), format);
+  const text = useClockText(clock, format);
   return <button className="desktop-button cosmic-clock" onClick={onOpen} aria-label="Cosmic Standard Time">
     <span>CST</span> <span className={clock.display === "abhi, betu." ? "cosmic-font cosmic-font--betu" : undefined}>{text}</span>
   </button>;
@@ -57,7 +44,7 @@ export function StandbyScreen({ pattern, communication, subdued, wake }) {
 }
 
 function TemporalDiagnostics({ state, onScan, blocked, clockFormat }) {
-  const text = formatClock(useClockText(state.clock), clockFormat);
+  const text = useClockText(state.clock, clockFormat);
   const [scanned, setScanned] = useState(false);
   const discovered = state.logs.some(({ id, text }) => id.startsWith("encounter-") && text.includes("predates workstation"));
   return (

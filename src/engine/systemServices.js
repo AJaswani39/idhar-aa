@@ -196,13 +196,14 @@ export function selectSystemView(run, { communication = false, standby = false, 
     presence: Boolean(presence.active || run.horror.active), pursuit: musicActive || system.pursuit.stage !== null,
     playing: system.pursuit.stage !== null ? system.pursuit.playing : musicPlaying };
   return {
-    system, live, rows: serviceRows(session, system, live), events: contamination.logs, clock: contamination.clock,
+    system, rows: serviceRows(session, system, live), events: contamination.logs, clock: contamination.clock,
     chapter: session.story.chapter, authorizedPresences: authorizedPresence ? 2 : 1,
     temporalIntegrity: temporalMode === "reversed" ? "SYNCHRONIZATION FAILED" : temporalMode === "ordinary" ? "CST synchronized" : "Check in progress",
     clockEvidence: contamination.logs.findLast(({ kind }) => kind === "TEMPORAL_ANOMALY") ?? null,
     networkIntegrity: session.terminal.reconnectDeadline === null ? "Associated" : "Workstation endpoint interrupted",
     power: system.panel === "shutdown" ? (system.powerStep ? "OFFLINE" : "STOPPING")
       : standby ? "ASLEEP" : system.panel?.toUpperCase() ?? "ONLINE",
+    live: { ...live, musicPlaying },
     pursuitAdvisory: system.pursuit.stage !== null ? "Harmonic disturbance · adaptive soundtrack override" : null,
   };
 }

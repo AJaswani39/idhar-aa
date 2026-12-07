@@ -1,4 +1,5 @@
 import { contaminationFrames, TEMPORAL_ENCOUNTERS } from "./cosmicTime.js";
+import { INTRANET_ENCOUNTERS, intranetFrames, pickIntranetEncounter } from "./intranet.js";
 import { createCommunication } from "./communicationEngine.js";
 
 const PROFILES = {
@@ -9,6 +10,7 @@ const PROFILES = {
 };
 
 export const PRESENCE_LABELS = {
+  ...Object.fromEntries(Object.entries(INTRANET_ENCOUNTERS).map(([id, label]) => ["intranet-" + id, label])),
   ...TEMPORAL_ENCOUNTERS, authorized: "Authorized Presence", micro: "Contamination echo", standby: "Standby encounter",
   unanswered: "The Unanswered Connection",
   behind: "Behind the Window",
@@ -44,6 +46,7 @@ function frame(duration, properties = {}) {
 export function presenceFrames(id, { roll = 0.5, app, trigger, chapter = 5, callback, settings } = {}) {
   const contamination = contaminationFrames(id, { roll, app, chapter, callback, settings });
   if (contamination) return contamination;
+  if (id.startsWith("intranet-")) return intranetFrames(id.slice(9), trigger);
   const linger = Math.round(3200 + roll * 3900);
   switch (id) {
     case "unanswered":
@@ -161,6 +164,7 @@ export function observePresence(run, signal, input) {
     callback: run.session.behavior.locationQueries > 0 || run.session.terminal.disconnectAttempted };
   if (state.active) {
     const { id, trigger, app: target } = state.active;
+    if (id.startsWith("intranet-") && signal.startsWith("app:") && app !== "browser") return cancelPresence(state, "browser closed", now);
     if (id === "standby" && interactive) return cancelPresence(state, "desktop restored", now);
     if (id === "awareness" && trigger === "hover" && signal === "terminate") return cancelPresence(state, "interaction changed", now);
     if (id === "awareness" && trigger === "hover" && signal === "retreat") {
@@ -193,6 +197,16 @@ export function observePresence(run, signal, input) {
     return { ...state, counts: { ...state.counts, [`awareness:${trigger}`]: 1 } };
   }
   if (signal === "activity" || !ready || input.roll >= profile.chance) return state;
+
+  if (app === "browser" && signal.startsWith("intranet:") && !input.settings.disableJumpscares &&
+      input.presenceVariation > 0.62 && input.roll < profile.chance * 0.42) {
+    const id = pickIntranetEncounter({ signal, chapter, tier: profile.tier,
+      variation: (input.presenceVariation - 0.62) / 0.38, repeats, counts: state.counts });
+    if (id) {
+      const observed = prior.findLast((entry) => ["intranet:disconnect", "intranet:research", "app:network"].includes(entry.signal));
+      return startPresence(state, "intranet-" + id, input, observed?.signal);
+    }
+  }
 
   const candidates = [];
   if (chapter >= 2 && profile.tier >= 1 && input.presenceVariation > 0.72) {

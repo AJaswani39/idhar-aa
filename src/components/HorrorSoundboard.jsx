@@ -1,3 +1,4 @@
+import IntranetPreview from "./IntranetPreview";
 import { SecurityCenter, ServiceTable, SystemPanel } from "./SystemServices";
 import { createRunState, reduceGamePhase } from "../engine/gamePhaseEngine";
 import { selectSystemView } from "../engine/systemServices";
@@ -245,7 +246,7 @@ export default function HorrorSoundboard() {
       <fieldset>
         <legend>Presence encounters</legend>
         <div className="soundboard-play">
-          {Object.entries(PRESENCE_LABELS).map(([id, label]) =>
+          {Object.entries(PRESENCE_LABELS).filter(([id]) => !id.startsWith("intranet-")).map(([id, label]) =>
             <button key={id} onClick={() => previewPresence(id)}>{label}</button>)}
           <button onClick={() => previewPresence("chime")}>Unanswered chime only</button>
           <button onClick={() => previewPresence("ambient")}>Ambient layers</button>
@@ -281,6 +282,7 @@ export default function HorrorSoundboard() {
           <EventViewer logs={previewView.events} />
         </>}
       </fieldset>
+      <IntranetPreview />
       <div className="horror-preview-stage">
         {presence?.frames[presence.frame].screensaver && <CosmicStarfield
           pattern={presence.frames[presence.frame].screensaver} subdued={settings.disableJumpscares} />}
