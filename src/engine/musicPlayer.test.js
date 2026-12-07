@@ -323,3 +323,23 @@ test("canonical warnings map independently of the soundtrack registry", () => {
     assert.equal(harmonicInterruption(COSMIC_HARMONICS[id]), mode);
   }
 });
+
+test("scoped horror pauses preserve adaptive phase and reconciliation can cancel a suspended override", async () => {
+  const { player, context, sources } = fixture();
+  player.setDangerTempo(160);
+  await settle();
+  context.currentTime += 0.25;
+  player.interrupt("horror", "PAUSE");
+  const initial = sources[0];
+  assert.equal(initial.stopped, true);
+  player.release("horror");
+  await settle();
+  assert.ok(Math.abs(sources[1].offset - initial.offset - 0.25) < 0.0001);
+  player.interrupt("horror", "PAUSE");
+  player.setDangerTempo(null, { interrupted: true });
+  player.release("horror");
+  await settle();
+  assert.equal(sources.length, 2);
+  assert.equal(player.getSnapshot().initiator, undefined);
+  assert.equal(player.getSnapshot().playing, false);
+});

@@ -1,3 +1,5 @@
+import { HorrorNotice, HorrorPresentation, HorrorSettings } from "./components/HorrorIntrusion";
+import { HORROR_EVENTS, readHorrorSettings, saveHorrorSettings } from "./engine/horrorDirector";
 import { ChapterVConclusion } from "./components/ChapterV";
 import { CHAPTER_V_CONCLUSION, CHAPTER_V_QUESTIONS, INSTANCE_ZERO_GREETING } from "./engine/chapterVEngine";
 import OperatorOrientation from "./components/OperatorOrientation";
@@ -37,13 +39,12 @@ const bootMessages = [
   "mummyjaan.exe instance connected."
 ];
 
-function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicVolume, audioControls, discovered, onDiscover, onNewGame, onTitle, onOrientation, preferences, onHintDismiss, onHintsChange }) {
+function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicVolume, audioControls, discovered, onDiscover, onNewGame, onTitle, onOrientation, preferences, onHintDismiss, onHintsChange, horrorSettings, setHorrorSettings }) {
   const [run, advance] = useReducer(reduceGamePhase, startImmediately, createRunState);
   const [visibleCount, setVisibleCount] = useState(1);
   const [collectionOpen, setCollectionOpen] = useState(false);
   const [newGameOptions, setNewGameOptions] = useState(false);
-  const { phase, scene, session, snapshot, endingId, dreadScene, failsafeScene } = run;
-  const dispatch = useCallback((action) => advance({ type: "session", action }), []);
+  const { phase, scene, session, snapshot, endingId, dreadScene, failsafeScene, horror } = run;
   const booting = phase === GAME_PHASES.BOOTING;
   const desktopReady = phase === GAME_PHASES.PLAYING;
   const conclusion = phase === GAME_PHASES.CHAPTER_V_CONCLUSION;
@@ -62,6 +63,26 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
   const [mixer] = useState(createAudioMixer);
   const [audioPlayer] = useState(() => createCosmicAudioPlayer({ mixer }));
   const [music] = useState(() => createMusicPlayer({ mixer, enableAudio, cancelAudio: audioPlayer.cancel }));
+  const appRef = useRef(null);
+  const horrorInput = useCallback(() => {
+    const playback = music.getSnapshot();
+    return { now: performance.now(), settings: horrorSettings, roll: Math.random(), app: appRef.current,
+      adaptive: playback.initiator === "Instance 0" && playback.playing, communication: Boolean(playback.mode) };
+  }, [horrorSettings, music]);
+  const dispatch = useCallback((action) => advance({ type: "session", action, horrorInput: horrorInput() }), [horrorInput]);
+  const onAppChange = useCallback((app) => {
+    const previous = appRef.current;
+    appRef.current = app;
+    if (app || previous) advance({ type: "horror-window", app });
+    if (!app && previous === "files") advance({ type: "horror-check", signal: "close-files", input: horrorInput() });
+  }, [horrorInput]);
+  const activeHorror = desktopReady ? horror.active : null;
+  const horrorEvent = activeHorror ? HORROR_EVENTS[activeHorror.id] : null;
+  const horrorFrame = horrorEvent?.frames[activeHorror.frame];
+  const fullHorror = Boolean(horrorEvent && !["window", "phantom"].includes(horrorEvent.presentation));
+  const horrorPauses = Boolean(horrorEvent && horrorEvent.presentation !== "phantom");
+  const horrorCue = horrorFrame?.harmonic;
+  const horrorEventKey = horrorCue ? `intrusion-${activeHorror.serial}-${activeHorror.frame}` : null;
   const heardMusic = useSyncExternalStore(music.subscribe, () => music.getSnapshot().playing);
   const greetingSeen = useRef(false);
   const [greetingOpen, setGreetingOpen] = useState(false);
@@ -70,11 +91,11 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
   const dreadOverlay = useRef(null);
   const majorEvent = session.authorizationSequence !== null || session.interventionDeadline !== null;
   const uiSuspended = isolated || dreadActive || failsafeActive || conclusion;
-  const communicationId = desktopReady && !session.renderer.active && interventionDeadline === null && session.authorizationSequence === null
+  const communicationId = desktopReady && !horrorPauses && !session.renderer.active && interventionDeadline === null && session.authorizationSequence === null
     ? behavior.messages[0]
     : undefined;
 
-  useCosmicNarrative({ session, dispatch, cosmicSilence: pastDeathGate || uiSuspended, communicationId });
+  useCosmicNarrative({ session, dispatch, cosmicSilence: pastDeathGate || uiSuspended || fullHorror, communicationId });
 
   const playCue = useCallback((signature, event, dialogue = false) => {
     const key = event ?? signature;
@@ -101,19 +122,21 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
   }, [audioPlayer, mixer, mix]);
 
   useLayoutEffect(() => {
+    if (horrorPauses) music.interrupt("horror", "PAUSE");
     if (audioMode === AUDIO_CONTEXT.SILENT) music.interrupt("phase", "SILENCE");
-    else if (!desktopReady || audioMode !== AUDIO_CONTEXT.GAMEPLAY) {
+    else if (!desktopReady || (audioMode !== AUDIO_CONTEXT.GAMEPLAY && !horrorPauses)) {
       music.requiresPlay();
       music.interrupt("phase", "PAUSE");
     } else music.release("phase");
     audioPlayer.setMode(audioMode);
-  }, [audioMode, audioPlayer, desktopReady, music]);
+    if (!horrorPauses) music.release("horror");
+  }, [audioMode, audioPlayer, desktopReady, horrorPauses, music]);
 
   useLayoutEffect(() => {
-    if (desktopReady && audioMode === AUDIO_CONTEXT.GAMEPLAY && !pastDeathGate) {
-      music.setDangerTempo(dangerTempo(displeasure));
+    if (desktopReady && (audioMode === AUDIO_CONTEXT.GAMEPLAY || horrorPauses) && !pastDeathGate) {
+      music.setDangerTempo(dangerTempo(displeasure), { interrupted: horrorPauses });
     }
-  }, [audioMode, desktopReady, displeasure, music, pastDeathGate]);
+  }, [audioMode, desktopReady, displeasure, horrorPauses, music, pastDeathGate]);
 
   useEffect(() => { music.setLibrary(session); }, [music, session]);
 
@@ -169,7 +192,10 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
   const conclusionEvent = conclusionCommunication?.eventId;
 
   useEffect(() => {
-    if (audioMode === AUDIO_CONTEXT.CINEMATIC && conclusionCue) {
+    if (audioMode === AUDIO_CONTEXT.HORROR) {
+      if (horrorCue) playCue(horrorCue, horrorEventKey);
+      else if (dreadScene === "silence") playCue("MAJOR_NINTH", "false-summons-reveal");
+    } else if (audioMode === AUDIO_CONTEXT.CINEMATIC && conclusionCue) {
       playCue(conclusionCue, conclusionEvent);
     } else if (audioMode === AUDIO_CONTEXT.FAILSAFE && failsafeHarmonic) {
       playCue(failsafeHarmonic, failsafeEvent);
@@ -190,8 +216,8 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
       playedChimeCount.current += 1;
       playCue("NORMAL_CONNECTION", `connection-${playedChimeCount.current}`);
     }
-    if (cueId) playCue(cueId, cueEvent, Boolean(dialogue));
-  }, [audioMode, chimeCount, conclusionCue, conclusionEvent, cueEvent, cueId, dialogue, failsafeEvent, failsafeHarmonic, playCue, zoneStage]);
+    if (cueId && !(communicationId === "location" && horror.counts.proximity)) playCue(cueId, cueEvent, Boolean(dialogue));
+  }, [audioMode, chimeCount, conclusionCue, conclusionEvent, communicationId, cueEvent, cueId, dialogue, dreadScene, failsafeEvent, failsafeHarmonic, horror.counts.proximity, horrorCue, horrorEventKey, playCue, zoneStage]);
 
   useEffect(() => {
     if (!booting) return;
@@ -222,7 +248,21 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
     return () => clearTimeout(timer);
   }, [isolated, zoneStage]);
 
-  const greetingEligible = desktopReady && audioMode === AUDIO_CONTEXT.GAMEPLAY && !collectionOpen &&
+  useEffect(() => {
+    if (!desktopReady) return;
+    const observe = () => advance({ type: "horror-check", signal: "observe", input: horrorInput() });
+    const timer = setInterval(observe, 8000);
+    return () => clearInterval(timer);
+  }, [desktopReady, horrorInput]);
+
+  useEffect(() => {
+    if (!activeHorror || !horrorFrame) return;
+    const { serial, frame } = activeHorror;
+    const timer = setTimeout(() => advance({ type: "horror-frame", serial, frame }), horrorFrame.duration);
+    return () => clearTimeout(timer);
+  }, [activeHorror, horrorFrame]);
+
+  const greetingEligible = !activeHorror && desktopReady && audioMode === AUDIO_CONTEXT.GAMEPLAY && !collectionOpen &&
     !communicationId && !cueId && !(displeasure > 0 && warning);
   const showGreeting = greetingEligible && greetingOpen;
   const dismissGreeting = useCallback(() => setGreetingOpen(false), []);
@@ -260,11 +300,11 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
       return JSON.stringify({
         phase, chapter: session.story.chapter, zoneStage, communication: showGreeting ? musicGreeting.content : communicationId,
         audioMode, track: playback.track?.title, playing: playback.playing, position: playback.position,
-        interruption: playback.mode, initiator: playback.initiator,
+        interruption: playback.mode, initiator: playback.initiator, horror: activeHorror?.id,
       });
     };
     return () => { delete window.render_game_to_text; };
-  }, [audioMode, communicationId, music, phase, session.story.chapter, showGreeting, zoneStage]);
+  }, [activeHorror, audioMode, communicationId, music, phase, session.story.chapter, showGreeting, zoneStage]);
 
   const duration = getSceneDuration(run);
   useEffect(() => {
@@ -304,8 +344,10 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
           </>
         )}
         <label><input type="checkbox" checked={preferences.hints} onChange={(event) => onHintsChange(event.target.checked)} /> Contextual hints</label>
+        <p>Psychological horror with sudden sounds and visual intrusions.</p>
+        <HorrorSettings settings={horrorSettings} onChange={setHorrorSettings} />
         {audioControls}
-        <small>Development Build 0.3.0</small>
+        <small>Development Build 0.3.1</small>
       </main>
     );
   }
@@ -330,10 +372,23 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
     const frame = dreadActive ? DREAD_SCENES[dreadScene][scene] : null;
     return (
       <>
-        <div hidden={uiSuspended} inert={uiSuspended}>
+        <div hidden={uiSuspended || (fullHorror && horrorEvent.presentation !== "distortion")} inert={uiSuspended || fullHorror}
+          className={horrorEvent?.presentation === "distortion" && !horrorSettings.disableJumpscares &&
+            horrorSettings.intensity !== "ATMOSPHERIC" ? "horror-distortion" : undefined}>
           <CosmicDesktop
             session={session}
             audioControls={audioControls}
+            onAppChange={onAppChange}
+            horrorSettings={<HorrorSettings settings={horrorSettings} onChange={setHorrorSettings} />}
+            intrusion={activeHorror && !fullHorror ? activeHorror : null}
+            intensity={horrorSettings}
+            horrorNotice={!activeHorror && <HorrorNotice kind={horror.notice}
+              canDisregard={!horror.counts.keenchh}
+              onDismiss={() => {
+                advance({ type: "horror-dismiss" });
+                if (!communicationId && warning?.eventId) dispatch({ type: "dismiss-communication", id: warning.eventId, acknowledged: true });
+              }}
+              onDisregard={() => advance({ type: "horror-check", signal: "disregard", input: horrorInput() })} />}
             preferences={preferences}
             onHintDismiss={onHintDismiss}
             music={music}
@@ -357,6 +412,7 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
             displeasure={displeasure}
           />
         </div>
+        {fullHorror && <HorrorPresentation active={activeHorror} settings={horrorSettings} chapter={session.story.chapter} />}
         {conclusion && <ChapterVConclusion scene={scene} audioControls={audioControls}
           onReturn={() => advance({ type: "return-from-chapter-v" })} />}
         {failsafeFrame && (
@@ -366,6 +422,9 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
         {frame && (
           <section className={`dread-screen dread-screen--${dreadScene}`} ref={dreadOverlay} tabIndex={-1} aria-label="ConeOS display">
             <div aria-live="polite" aria-atomic="true">
+              {dreadScene === "silence" && !frame.communication &&
+                (horrorSettings.disableJumpscares || horrorSettings.intensity === "ATMOSPHERIC") &&
+                <p>ConeOS connection interrupted.</p>}
               {frame.errors && frame.errors.map((line) => <p key={line}>{line}</p>)}
               {frame.communication && <CosmicMessage communication={frame.communication} />}
             </div>
@@ -445,9 +504,12 @@ export default function App() {
   const [run, setRun] = useState({ id: 0, startImmediately: false });
   const [mix, setMix] = useState(DEFAULT_MIX);
   const [orientation, setOrientation] = useState(false);
+  const [horrorSettings, setHorrorSettings] = useState(readHorrorSettings);
   const [preferences, setPreferences] = useState(readOrientation);
   const [discovered, setDiscovered] = useState(() => readEndings());
   const audioContextRef = useRef(null);
+
+  useEffect(() => { saveHorrorSettings(horrorSettings); }, [horrorSettings]);
 
   useEffect(() => {
     saveOrientation(preferences);
@@ -511,6 +573,8 @@ export default function App() {
       discovered={discovered}
       onDiscover={onDiscover}
       preferences={preferences}
+      horrorSettings={horrorSettings}
+      setHorrorSettings={setHorrorSettings}
       onHintsChange={(hints) => setPreferences((current) => ({ ...current, hints }))}
       onHintDismiss={(id) => setPreferences((current) => current.viewed.includes(id) ? current :
         { ...current, viewed: [...current.viewed, id] })}

@@ -50,3 +50,15 @@ Original prompt: Implement IDHAR AA v0.2.4 — Cosmic Audio Interference.
 - Chromium exercised the complete cooperative route from boot. The tests cover
   duplicate actions, readiness, relationship choices, the cinematic audio mode
   and Death Gate precedence.
+
+## v0.3.1 Cosmic Intrusions
+
+- The Horror Director keeps run-scoped occurrence and cooldown state. It uses
+  deterministic signals for severe warnings and fictional proximity, plus
+  bounded random picks for desktop atmosphere.
+- Temporary presentation keeps application state mounted. The shared audio
+  engine distinguishes temporary suspension from actual Cosmic Silence.
+- The existing false blackout now adds an affectionate harmony on reveal.
+  Intensity and Disable Jumpscares persist in their own browser setting.
+- Use /horror-soundboard in development to preview all seven events without
+  advancing the main game.

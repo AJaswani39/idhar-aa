@@ -1,3 +1,5 @@
+import { HorrorPresentation } from "./HorrorIntrusion";
+import { proximityText } from "../engine/horrorDirector";
 import { CosmicRegistry, InstanceConversation, OriginArchives } from "./ChapterV";
 import ContextHint from "./ContextHint";
 import ConeTunes, { ConeTunesTaskbar } from "./ConeTunes";
@@ -60,6 +62,7 @@ const terminalApplication = { id: "terminal", name: "ConeOS Terminal", icon: "‚å
 function CosmicDesktop({
   session,
   audioControls,
+  onAppChange, horrorSettings, intrusion, intensity, horrorNotice,
   preferences, onHintDismiss,
   music, mix, onMusicVolume, musicCommunication, onDismissMusicCommunication,
   communicationId,
@@ -120,9 +123,11 @@ function CosmicDesktop({
   function closeApplication() {
     if (activeApp === "diagnostics") dispatch({ type: "close-diagnostics" });
     setActiveApp(null);
+    onAppChange(null);
   }
 
   function openApplication(id) {
+    onAppChange(id);
     if (id === "origins") onChapterV({ type: "access-archive" });
     if (id === "diagnostics") dispatch({ type: "open-diagnostics" });
     else if (activeApp === "diagnostics") dispatch({ type: "close-diagnostics" });
@@ -405,7 +410,7 @@ function closeArchive() {
                 <h3>Connection Classification</h3>
                 <p>WORKSTATION CONNECTION: INDEPENDENT</p>
                 <p>COSMIC CONNECTION ENDPOINT: OPERATOR</p>
-                <p>INSTANCE LOCATION: RESOLVED</p>
+                {proximityText(session.behavior.locationQueries).split("\n").map((line) => <p key={line}>{line}</p>)}
               </>
             ) : (
               <>
@@ -483,6 +488,7 @@ function closeArchive() {
         className="desktop-workspace"
         ref={workspaceRef}
       >
+        {intrusion?.id === "phantom" && <HorrorPresentation active={intrusion} settings={intensity} chapter={story.chapter} />}
         <div className="desktop-brand">
           ConeOS
           <small>{postIsolation ? "Recovery Operator 002" : "Research Workstation 001"}</small>
@@ -547,15 +553,21 @@ function closeArchive() {
               </button>
             </header>
 
-            <div key={activeApp} className="window-content">
+            <div key={activeApp} className="window-content horror-window-host">
+              <div inert={intrusion?.id === "window" && intrusion.app === activeApp}
+                style={intrusion?.id === "window" && intrusion.app === activeApp ? { visibility: "hidden" } : undefined}>
               {(activeApp === "terminal" || activeApp === "diagnostics" || (activeApp === "files" && archiveOpen)) &&
                 <ContextHint id={activeApp === "files" ? "archives" : activeApp} preferences={preferences} onDismiss={onHintDismiss} />}
               {renderApplication()}
+              </div>
+              {intrusion?.id === "window" && intrusion.app === activeApp &&
+                <HorrorPresentation active={intrusion} settings={intensity} />}
             </div>
           </section>
         )}
       </div>
 
+      {horrorNotice}
       {musicCommunication && !communication && (
         <CosmicCommunication message={musicCommunication} onDismiss={onDismissMusicCommunication} />
       )}
@@ -566,7 +578,7 @@ function closeArchive() {
           onDismiss={() => dismissCommunication(communicationId)}
           onAcknowledge={communication.warning ? () => dismissCommunication(communicationId, true) : undefined}
         />
-      ) : !musicCommunication && !session.renderer.active && session.authorizationSequence === null && displeasure > 0 && warning && (
+      ) : !intrusion && !musicCommunication && !session.renderer.active && session.authorizationSequence === null && displeasure > 0 && warning && (
         <CosmicCommunication
           key={warningId}
           message={warning}
@@ -587,6 +599,7 @@ function closeArchive() {
           ‚óè {postIsolation ? "Operator Connected" : `Cosmic Network ${disconnected ? "Disconnected" : "Connected"}`}
         </span>
         <ConeTunesTaskbar player={music} onOpen={() => openApplication("music")} />
+        {horrorSettings}
         {audioControls}
       </footer>
 

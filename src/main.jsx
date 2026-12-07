@@ -7,6 +7,9 @@ const root = createRoot(document.getElementById('root'))
 if (import.meta.env.DEV && window.location.pathname === '/harmonic-soundboard') {
   const { default: HarmonicSoundboard } = await import('./components/HarmonicSoundboard.jsx')
   root.render(<StrictMode><HarmonicSoundboard /></StrictMode>)
+} else if (import.meta.env.DEV && window.location.pathname === '/horror-soundboard') {
+  const { default: HorrorSoundboard } = await import('./components/HorrorSoundboard.jsx')
+  root.render(<StrictMode><HorrorSoundboard /></StrictMode>)
 } else {
   root.render(<StrictMode><App /></StrictMode>)
 }

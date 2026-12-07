@@ -293,14 +293,15 @@ export function createMusicPlayer({ mixer, enableAudio, tracks = SOUNDTRACK, can
       if (promote()) void queueNext();
       if (current || danger.snapshot().active) publish();
     },
-    setDangerTempo(bpm) {
+    setDangerTempo(bpm, { interrupted = false } = {}) {
       if (!dangerTrack || interruptions.has("phase")) return;
       if (bpm !== null && !danger.snapshot().active) {
         wantsPlay = false;
         terminated = false;
         halt();
       }
-      danger.setTempo(bpm);
+      if (bpm === null && interrupted && danger.snapshot().active) danger.cancel();
+      else danger.setTempo(bpm);
     },
     setLibrary(session) {
       const next = tracks.filter((entry) => trackAvailability(entry, session) === "Playable");

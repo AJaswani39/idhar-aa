@@ -1,3 +1,4 @@
+import { proximityText } from "./horrorDirector.js";
 import { formatFragments, FRAGMENTS } from "./authorizationEngine.js";
 import { CLASSIFIED_DOCUMENTS, SEALED_DOCUMENT } from "./archiveEngine.js";
 import { DOCUMENTS } from "./storyEngine.js";
@@ -71,9 +72,7 @@ export function getTerminalResponse(command, { disconnected, locationQueries, nu
     case "cosmic --disconnect":
       return disconnected ? "COSMIC NETWORK: DISCONNECTION ALREADY IN PROGRESS" : "COSMIC NETWORK: DISCONNECTED";
     case "cosmic --locate":
-      if (locationQueries === 1) return "LOCATION UNRESOLVED";
-      if (locationQueries === 2) return "LOCATION OUTSIDE SYSTEM BOUNDARY";
-      return "LOCATION: BEHIND YOU";
+      return proximityText(locationQueries);
     case "cosmic --inspect":
       return INSPECT_REPORT;
     case "nullzone --status":

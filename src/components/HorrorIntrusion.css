@@ -1,0 +1,35 @@
+.horror-settings { font: 0.8rem "Courier New", monospace; color: #b2c4bc; }
+.horror-settings label { display: block; margin-block: 0.45rem; }
+.horror-settings select { color: inherit; background: #121b1d; border: 1px solid #526267; }
+.horror-settings summary { cursor: pointer; }
+.horror-overlay { position: fixed; z-index: 80; inset: 0; display: grid; place-items: center; padding: 1.5rem; color: #dcf0e3; background: #000; text-align: center; outline: none; }
+.horror-overlay .cosmic-font { animation: none; }
+.horror-overlay--caps .cosmic-font--cosmic-caps { font-size: clamp(3rem, 14vw, 13rem); }
+.horror-overlay--caps[data-intensity="COSMIC"] .cosmic-font--cosmic-caps,
+.horror-overlay--caps[data-intensity="VENGEANCE"] .cosmic-font--cosmic-caps { font-size: clamp(3rem, 17vw, 17rem); }
+.horror-overlay[data-gentle="true"] { background: #0d1715; }
+.horror-overlay[data-gentle="true"] .cosmic-font { font-size: clamp(1.2rem, 4vw, 2.5rem); }
+.horror-overlay--distortion { background: #170b0ce3; }
+.horror-overlay--distortion[data-gentle="true"] { background: #101919; }
+.horror-proximity { white-space: pre-line; font: clamp(1rem, 3vw, 2rem)/1.8 "Courier New", monospace; }
+.horror-letters { display: grid; font: bold clamp(2.3rem, 10vw, 8rem) Georgia, serif; color: #ed8b72; }
+.horror-letters span { grid-area: 1 / 1; opacity: 0; animation: horror-letter 145ms step-end forwards; animation-delay: calc(var(--letter-index) * 145ms); }
+.horror-letters span:last-child { animation-name: horror-letter-last; }
+@keyframes horror-letter { 0% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes horror-letter-last { to, from { opacity: 1; } }
+.horror-distortion { animation: horror-geometry 850ms ease-out both; }
+@keyframes horror-geometry { 0% { transform: scaleX(1); } 30% { transform: scaleX(0.96) skewX(2deg); } 100% { transform: none; } }
+.horror-phantom { position: absolute; z-index: 1; pointer-events: none; top: 5rem; right: 14%; width: clamp(7rem, 17vw, 18rem); height: clamp(14rem, 32vw, 29rem); opacity: var(--phantom-opacity); filter: blur(6px); background: linear-gradient(#416b52 0%, #1a3327 62%, transparent 100%); clip-path: polygon(38% 4%, 56% 0%, 68% 9%, 72% 25%, 64% 35%, 83% 49%, 96% 90%, 75% 100%, 19% 96%, 4% 87%, 16% 51%, 36% 35%, 30% 23%, 31% 12%); }
+.horror-phantom[data-defined="true"] { filter: blur(2px); }
+.horror-window-host { position: relative; }
+.horror-window { position: absolute; inset: 0; display: grid; align-content: center; min-height: 5rem; background: #0c1713; z-index: 2; }
+.horror-notice { border-top: 1px solid #614b3c; padding: 0 1rem 0.8rem; }
+.horror-sr { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.horror-overlay[data-gentle="true"] .horror-letters span { animation: none; }
+.horror-overlay[data-gentle="true"] .horror-letters span:last-child { opacity: 1; }
+.horror-preview .horror-overlay { position: absolute; }
+.horror-preview-stage { position: relative; min-height: 20rem; overflow: hidden; background: #101817; margin-block: 1rem; }
+@media (prefers-reduced-motion: reduce) {
+  .horror-distortion, .horror-letters span, .horror-window .cosmic-font { animation: none; }
+  .horror-letters span:last-child { opacity: 1; }
+}

@@ -92,6 +92,7 @@ export default function HarmonicSoundboard() {
       <header>
         <a href="/">← ConeOS</a>
         <h1>Cosmic Harmonic Soundboard</h1>
+        <a href="/horror-soundboard">Cosmic Intrusion Preview</a>
       </header>
       <section className="soundboard-panel" aria-label="Harmonic preview">
         <label className="soundboard-entry">

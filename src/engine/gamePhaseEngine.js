@@ -1,3 +1,4 @@
+import { advanceIntrusion, chooseIntrusion, createHorrorState, horrorBlocked, startIntrusion, HORROR_EVENTS } from "./horrorDirector.js";
 import { CHAPTER_V_CONCLUSION, reduceChapterV } from "./chapterVEngine.js";
 import { applyRendererFrame, canRestoreRenderer, DIAGNOSTIC_SAMPLES, FAILSAFE_SCENES } from "./rendererEngine.js";
 import { RENDERER_INTEGRITY } from "./communicationEngine.js";
@@ -35,6 +36,7 @@ export function createRunState(startImmediately = false) {
   return {
     phase: startImmediately ? PHASE.BOOTING : PHASE.TITLE,
     session: createCosmicSession(),
+    horror: createHorrorState(),
     snapshot: null,
     endingId: null,
     scene: 0,
@@ -85,12 +87,14 @@ export function getRunAudioContext(run) {
   switch (run.phase) {
     case PHASE.BOOTING:
     case PHASE.PLAYING:
+      if (run.horror.active && HORROR_EVENTS[run.horror.active.id].presentation !== "phantom") return AUDIO_CONTEXT.HORROR;
       return run.session.authorizationSequence || run.session.interventionDeadline !== null
         ? AUDIO_CONTEXT.SILENT : run.session.renderer.active ? AUDIO_CONTEXT.DIAGNOSTICS : AUDIO_CONTEXT.GAMEPLAY;
     case PHASE.FAILSAFE:
       return getFailsafeFrame(run).playHarmonic ? AUDIO_CONTEXT.FAILSAFE : AUDIO_CONTEXT.SILENT;
     case PHASE.DREAD:
-      return run.dreadScene === "renderer" ? AUDIO_CONTEXT.RENDERER : AUDIO_CONTEXT.SILENT;
+      return run.dreadScene === "renderer" ? AUDIO_CONTEXT.RENDERER :
+        run.scene > 0 ? AUDIO_CONTEXT.HORROR : AUDIO_CONTEXT.SILENT;
     case PHASE.NULL_ZONE:
       return run.session.nullZone.stage === NZ_STAGE.CONNECTED || run.session.nullZone.stage === NZ_STAGE.MESSAGE
         ? AUDIO_CONTEXT.MANIFESTATION : AUDIO_CONTEXT.SILENT;
@@ -123,7 +127,46 @@ export function getSceneDuration(run) {
 }
 
 export function reduceGamePhase(run, action) {
+  const next = reducePhase(run, action);
+  if (next.horror.active && (next.phase !== PHASE.PLAYING || horrorBlocked(next.session) ||
+      (next.horror.active.id === "phantom" && next.session.behavior.messages.length > 0))) {
+    return { ...next, horror: { ...next.horror, active: null } };
+  }
+  if (next.phase === PHASE.PLAYING && action.type === "session" && next.session !== run.session) {
+    if (next.session.displeasure < 80 && next.horror.notice) {
+      return { ...next, horror: { ...next.horror, notice: null } };
+    }
+    if (run.session.displeasure < 80 && next.session.displeasure >= 80) return checkIntrusion(next, "severe", action.horrorInput);
+    if (run.session.behavior.locationQueries < 3 && next.session.behavior.locationQueries === 3) {
+      return checkIntrusion(next, "proximity", action.horrorInput);
+    }
+  }
+  return next;
+}
+
+function checkIntrusion(run, signal, input) {
+  if (!input || run.phase !== PHASE.PLAYING) return run;
+  const ready = run.horror.eligibleSince === null
+    ? { ...run, horror: { ...run.horror, eligibleSince: input.now } } : run;
+  const id = chooseIntrusion(ready, signal, input);
+  return id ? { ...ready, horror: startIntrusion(ready.horror, id, input.now, input.app) } : ready;
+}
+
+function reducePhase(run, action) {
   switch (action.type) {
+    case "horror-check":
+      return checkIntrusion(run, action.signal, action.input);
+    case "horror-frame": {
+      if (run.phase !== PHASE.PLAYING) return run;
+      const horror = advanceIntrusion(run.horror, action.serial, action.frame);
+      return horror === run.horror ? run : { ...run, horror };
+    }
+    case "horror-dismiss":
+      return run.phase === PHASE.PLAYING && run.horror.notice
+        ? { ...run, horror: { ...run.horror, notice: null } } : run;
+    case "horror-window":
+      return run.horror.active?.id === "phantom" || (run.horror.active?.id === "window" && run.horror.active.app !== action.app)
+        ? { ...run, horror: { ...run.horror, active: null } } : run;
     case "initialize":
       return run.phase === PHASE.TITLE ? { ...run, phase: PHASE.BOOTING } : run;
     case "boot-complete":
