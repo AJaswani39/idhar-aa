@@ -133,10 +133,25 @@ export function trackAvailability(entry, session = {}) {
   return "Playable";
 }
 
+// Smooth spectral weighting lets the sweep wrap each octave without a hard edge.
+function shepardSample(seconds) {
+  const position = seconds / 2.4;
+  let sample = 0;
+  for (let octave = 0; octave < 4; octave += 1) {
+    const pitch = octave + position;
+    const weight = Math.sin(Math.PI * Math.min(1, pitch / 4)) ** 2;
+    const cycles = 32.7 * 2 ** octave * 2.4 * Math.expm1(Math.LN2 * position) / Math.LN2;
+    sample += weight * Math.sin(2 * Math.PI * cycles);
+  }
+  return sample * 0.45;
+}
+
 function voiceSample(voice, phase, seconds, noise, previousNoise) {
   switch (voice) {
     case "organ": return Math.sin(phase) + 0.27 * Math.sin(phase * 2) + 0.12 * Math.sin(phase * 3);
     case "sub": return Math.sin(phase);
+    case "shadow": return Math.sin(phase) + 0.22 * Math.sin(phase * 2);
+    case "shepard": return shepardSample(seconds);
     case "bass":
     case "comping":
     case "lead":
@@ -157,11 +172,15 @@ function renderVoice(rate, frames, midi, voice) {
   const release = rate * (percussive ? 0.015 : voice === "finale" ? 0.3 : voice ? 0.06 : 0.13);
   let seed = 12839;
   let previousNoise = 0;
+  let filtered = 0;
+  const shadowFilter = 1 - Math.exp(-2 * Math.PI * 180 / rate);
   for (let i = 0; i < frames; i += 1) {
     const envelope = Math.min(1, i / attack, (frames - 1 - i) / release) * (1 - 0.48 * i / frames);
     if (percussive) seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     const noise = seed / 2147483648 - 1;
-    data[i] = envelope * voiceSample(voice, i * frequency, i / rate, noise, previousNoise);
+    const sample = voiceSample(voice, i * frequency, i / rate, noise, previousNoise);
+    if (voice === "shadow") filtered += shadowFilter * (sample - filtered);
+    data[i] = envelope * (voice === "shadow" ? filtered : sample);
     previousNoise = noise;
   }
   return data;

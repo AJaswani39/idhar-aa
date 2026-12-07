@@ -356,3 +356,16 @@ button.file-item:hover {
   cursor: pointer;
   color: #aabbcc;
 }
+
+.cosmic-desktop .desktop-workspace {
+  background-color: rgb(0 0 0 / calc(var(--pursuit-corruption, 0) * 0.38));
+  transition: background-color 1.8s ease;
+}
+.cosmic-desktop .desktop-window {
+  border-color: color-mix(in srgb, #455357, #665357 calc(var(--pursuit-corruption, 0) * 80%));
+  transition: border-color 1.8s ease;
+}
+.cosmic-desktop[data-pursuit-still="true"] .desktop-brand { opacity: 0.8; }
+@media (prefers-reduced-motion: reduce) {
+  .cosmic-desktop .desktop-workspace, .cosmic-desktop .desktop-window { transition: none; }
+}

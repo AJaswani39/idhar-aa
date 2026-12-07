@@ -1,3 +1,4 @@
+import { corruptionProfile } from "./engine/tritoneCorruption";
 import { HorrorNotice, HorrorPresentation, HorrorSettings } from "./components/HorrorIntrusion";
 import { HORROR_EVENTS, readHorrorSettings, saveHorrorSettings } from "./engine/horrorDirector";
 import { ChapterVConclusion } from "./components/ChapterV";
@@ -64,10 +65,12 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
   const [audioPlayer] = useState(() => createCosmicAudioPlayer({ mixer }));
   const [music] = useState(() => createMusicPlayer({ mixer, enableAudio, cancelAudio: audioPlayer.cancel }));
   const appRef = useRef(null);
+  const scopedHorrorPause = useRef(false);
   const horrorInput = useCallback(() => {
     const playback = music.getSnapshot();
     return { now: performance.now(), settings: horrorSettings, roll: Math.random(), app: appRef.current,
-      adaptive: playback.initiator === "Instance 0" && playback.playing, communication: Boolean(playback.mode) };
+      adaptive: playback.initiator === "Instance 0" && playback.playing, pursuitStarted: playback.pursuitStarted,
+      musicBusy: playback.playing || playback.wantsPlay || Boolean(playback.initiator), communication: Boolean(playback.mode) };
   }, [horrorSettings, music]);
   const dispatch = useCallback((action) => advance({ type: "session", action, horrorInput: horrorInput() }), [horrorInput]);
   const onAppChange = useCallback((app) => {
@@ -79,10 +82,12 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
   const activeHorror = desktopReady ? horror.active : null;
   const horrorEvent = activeHorror ? HORROR_EVENTS[activeHorror.id] : null;
   const horrorFrame = horrorEvent?.frames[activeHorror.frame];
-  const fullHorror = Boolean(horrorEvent && !["window", "phantom"].includes(horrorEvent.presentation));
-  const horrorPauses = Boolean(horrorEvent && horrorEvent.presentation !== "phantom");
+  const fullHorror = Boolean(horrorEvent && !["window", "phantom", "stillness", "reprise"].includes(horrorEvent.presentation));
+  const horrorPauses = Boolean(horrorEvent && !["phantom", "reprise"].includes(horrorEvent.presentation));
   const horrorCue = horrorFrame?.harmonic;
   const horrorEventKey = horrorCue ? `intrusion-${activeHorror.serial}-${activeHorror.frame}` : null;
+  const corruption = useSyncExternalStore(music.subscribe, () => music.getSnapshot().corruption ?? 0);
+  const profile = corruptionProfile(horrorSettings);
   const heardMusic = useSyncExternalStore(music.subscribe, () => music.getSnapshot().playing);
   const greetingSeen = useRef(false);
   const [greetingOpen, setGreetingOpen] = useState(false);
@@ -122,21 +127,33 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
   }, [audioPlayer, mixer, mix]);
 
   useLayoutEffect(() => {
-    if (horrorPauses) music.interrupt("horror", "PAUSE");
+    if (horrorPauses) {
+      music.setDangerResume(activeHorror.resume);
+      music.interrupt("horror", "PAUSE");
+    }
     if (audioMode === AUDIO_CONTEXT.SILENT) music.interrupt("phase", "SILENCE");
     else if (!desktopReady || (audioMode !== AUDIO_CONTEXT.GAMEPLAY && !horrorPauses)) {
       music.requiresPlay();
       music.interrupt("phase", "PAUSE");
     } else music.release("phase");
     audioPlayer.setMode(audioMode);
-    if (!horrorPauses) music.release("horror");
-  }, [audioMode, audioPlayer, desktopReady, horrorPauses, music]);
+    if (!horrorPauses) {
+      if (scopedHorrorPause.current && dangerTempo(displeasure) === null) {
+        music.setDangerTempo(null, { interrupted: true });
+      }
+      music.release("horror");
+    }
+    scopedHorrorPause.current = horrorPauses;
+  }, [activeHorror, audioMode, audioPlayer, desktopReady, displeasure, horrorPauses, music]);
 
   useLayoutEffect(() => {
     if (desktopReady && (audioMode === AUDIO_CONTEXT.GAMEPLAY || horrorPauses) && !pastDeathGate) {
-      music.setDangerTempo(dangerTempo(displeasure), { interrupted: horrorPauses });
+      music.setDangerTempo(dangerTempo(displeasure), {
+        interrupted: horrorPauses, profile,
+        recentOffenses: behavior.offensesAfterApology, roll: Math.random(),
+      });
     }
-  }, [audioMode, desktopReady, displeasure, horrorPauses, music, pastDeathGate]);
+  }, [audioMode, behavior.offensesAfterApology, desktopReady, displeasure, horrorPauses, music, pastDeathGate, profile]);
 
   useEffect(() => { music.setLibrary(session); }, [music, session]);
 
@@ -262,6 +279,13 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
     return () => clearTimeout(timer);
   }, [activeHorror, horrorFrame]);
 
+  const reprising = activeHorror?.id === "reprise";
+  useEffect(() => {
+    if (!reprising) return;
+    void music.playReprise();
+    return () => music.stopReprise();
+  }, [music, reprising]);
+
   const greetingEligible = !activeHorror && desktopReady && audioMode === AUDIO_CONTEXT.GAMEPLAY && !collectionOpen &&
     !communicationId && !cueId && !(displeasure > 0 && warning);
   const showGreeting = greetingEligible && greetingOpen;
@@ -347,7 +371,7 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
         <p>Psychological horror with sudden sounds and visual intrusions.</p>
         <HorrorSettings settings={horrorSettings} onChange={setHorrorSettings} />
         {audioControls}
-        <small>Development Build 0.3.1</small>
+        <small>Development Build 0.3.3</small>
       </main>
     );
   }
@@ -382,6 +406,8 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
             horrorSettings={<HorrorSettings settings={horrorSettings} onChange={setHorrorSettings} />}
             intrusion={activeHorror && !fullHorror ? activeHorror : null}
             intensity={horrorSettings}
+            corruption={horrorSettings.disableJumpscares ? 0 : corruption}
+            pursuitStill={activeHorror?.id === "pursuitGap"}
             horrorNotice={!activeHorror && <HorrorNotice kind={horror.notice}
               canDisregard={!horror.counts.keenchh}
               onDismiss={() => {

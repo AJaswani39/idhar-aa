@@ -62,3 +62,15 @@ Original prompt: Implement IDHAR AA v0.2.4 — Cosmic Audio Interference.
   Intensity and Disable Jumpscares persist in their own browser setting.
 - Use /horror-soundboard in development to preview all seven events without
   advancing the main game.
+
+## v0.3.3 Tritonefinity — Cosmic Corruption
+
+- Adaptive playback extends the existing score on a shared eighth-note grid.
+  Profile and tempo select a bounded buffer variant. Native looping keeps
+  layers synchronized, with one scheduled replacement at a measure boundary.
+- Added four entrances, rhythmic and harmonic corruption, a scoped silent
+  interruption, and a one-time filtered reprise after reconciliation. The
+  original finite and infinite ConeTunes renders remain byte-identical.
+- The Director owns eligibility and cooldowns. Silence cancels future starts,
+  current and queued loops, and the reprise. The development horror
+  soundboard can audition each stage and exercise cancellation independently.

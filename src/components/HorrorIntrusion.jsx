@@ -24,8 +24,9 @@ export function HorrorPresentation({ active, settings, chapter = 1, inline = fal
   const profile = HORROR_SETTINGS[settings.intensity];
   const gentle = settings.disableJumpscares || settings.intensity === "ATMOSPHERIC";
   const focus = useRef(null);
-  const full = !["window", "phantom"].includes(event.presentation);
+  const full = !["window", "phantom", "reprise", "stillness"].includes(event.presentation);
   useEffect(() => { if (full && !inline) focus.current?.focus({ preventScroll: true }); }, [full, inline]);
+  if (event.presentation === "reprise" || event.presentation === "stillness") return null;
   if (event.presentation === "phantom") {
     return <div className="horror-phantom" aria-hidden="true" data-defined={chapter >= 4}
       style={{ "--phantom-opacity": profile.visibility * (chapter >= 4 ? 1 : 0.55) * (gentle ? 0.62 : 1) }} />;

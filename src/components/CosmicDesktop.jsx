@@ -62,7 +62,7 @@ const terminalApplication = { id: "terminal", name: "ConeOS Terminal", icon: "‚å
 function CosmicDesktop({
   session,
   audioControls,
-  onAppChange, horrorSettings, intrusion, intensity, horrorNotice,
+  onAppChange, horrorSettings, intrusion, intensity, horrorNotice, corruption, pursuitStill,
   preferences, onHintDismiss,
   music, mix, onMusicVolume, musicCommunication, onDismissMusicCommunication,
   communicationId,
@@ -482,7 +482,8 @@ function closeArchive() {
   }
 
   return (
-    <main className="cosmic-desktop">
+    <main className="cosmic-desktop" data-pursuit-still={pursuitStill}
+      style={{ "--pursuit-corruption": corruption }}>
 
       <div
         className="desktop-workspace"

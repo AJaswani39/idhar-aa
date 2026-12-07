@@ -87,7 +87,7 @@ export function getRunAudioContext(run) {
   switch (run.phase) {
     case PHASE.BOOTING:
     case PHASE.PLAYING:
-      if (run.horror.active && HORROR_EVENTS[run.horror.active.id].presentation !== "phantom") return AUDIO_CONTEXT.HORROR;
+      if (run.horror.active && !["phantom", "reprise"].includes(HORROR_EVENTS[run.horror.active.id].presentation)) return AUDIO_CONTEXT.HORROR;
       return run.session.authorizationSequence || run.session.interventionDeadline !== null
         ? AUDIO_CONTEXT.SILENT : run.session.renderer.active ? AUDIO_CONTEXT.DIAGNOSTICS : AUDIO_CONTEXT.GAMEPLAY;
     case PHASE.FAILSAFE:
@@ -127,14 +127,16 @@ export function getSceneDuration(run) {
 }
 
 export function reduceGamePhase(run, action) {
-  const next = reducePhase(run, action);
+  let next = reducePhase(run, action);
   if (next.horror.active && (next.phase !== PHASE.PLAYING || horrorBlocked(next.session) ||
-      (next.horror.active.id === "phantom" && next.session.behavior.messages.length > 0))) {
-    return { ...next, horror: { ...next.horror, active: null } };
+      (["phantom", "pursuitGap", "reprise"].includes(next.horror.active.id) && next.session.behavior.messages.length > 0))) {
+    next = { ...next, horror: { ...next.horror, active: null } };
   }
   if (next.phase === PHASE.PLAYING && action.type === "session" && next.session !== run.session) {
-    if (next.session.displeasure < 80 && next.horror.notice) {
-      return { ...next, horror: { ...next.horror, notice: null } };
+    if (next.session.displeasure < 80 && (next.horror.notice || run.session.displeasure >= 80)) {
+      const reconciledAt = run.session.displeasure >= 80
+        ? (action.horrorInput?.pursuitStarted ? action.horrorInput.now : null) : next.horror.reconciledAt;
+      next = { ...next, horror: { ...next.horror, notice: null, reconciledAt } };
     }
     if (run.session.displeasure < 80 && next.session.displeasure >= 80) return checkIntrusion(next, "severe", action.horrorInput);
     if (run.session.behavior.locationQueries < 3 && next.session.behavior.locationQueries === 3) {
@@ -149,7 +151,7 @@ function checkIntrusion(run, signal, input) {
   const ready = run.horror.eligibleSince === null
     ? { ...run, horror: { ...run.horror, eligibleSince: input.now } } : run;
   const id = chooseIntrusion(ready, signal, input);
-  return id ? { ...ready, horror: startIntrusion(ready.horror, id, input.now, input.app) } : ready;
+  return id ? { ...ready, horror: startIntrusion(ready.horror, id, input.now, input.app, input.roll) } : ready;
 }
 
 function reducePhase(run, action) {

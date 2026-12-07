@@ -42,12 +42,16 @@ export const HORROR_EVENTS = {
     presentation: "window", recovery: "resume", frames: [{ duration: 2350 }] },
   phantom: { label: "Phantom manifestation", intensity: "ambient", priority: 1, cooldown: 50000, max: 3,
     presentation: "phantom", recovery: "resume", frames: [{ duration: 1850 }] },
+  pursuitGap: { label: "Interrupted pursuit", intensity: "moderate", priority: 4, cooldown: 16000, max: 1,
+    presentation: "stillness", recovery: "resume", frames: [{ duration: 2800 }] },
+  reprise: { label: "Atmospheric reprise", intensity: "ambient", priority: 1, cooldown: 42000, max: 1,
+    presentation: "reprise", recovery: "resume", frames: [{ duration: 2250 }] },
   falseSummons: { label: "False summons", intensity: "moderate", priority: 5, cooldown: 0, max: 1,
     presentation: "blackout", recovery: "resume", frames: [{ duration: 1500 }, { duration: 2600, harmonic: "MAJOR_NINTH" }] },
 };
 
 export function createHorrorState() {
-  return { active: null, counts: {}, lastAt: null, notice: null, serial: 0, eligibleSince: null };
+  return { active: null, counts: {}, lastAt: null, notice: null, serial: 0, eligibleSince: null, reconciledAt: null };
 }
 
 export function horrorBlocked(session) {
@@ -64,6 +68,12 @@ export function chooseIntrusion(run, signal, input) {
   const profile = HORROR_SETTINGS[settings.intensity] ?? HORROR_SETTINGS.STANDARD;
   const quiet = !session.behavior.messages.length && !input.communication;
   const candidates = [];
+  const optionalCorruption = settings.intensity !== "ATMOSPHERIC" && !settings.disableJumpscares;
+  if (signal === "observe" && quiet && optionalCorruption) {
+    if (adaptive && session.displeasure >= 90 && roll < profile.probability * 0.42) candidates.push("pursuitGap");
+    if (settings.intensity === "VENGEANCE" && horror.reconciledAt !== null && now - horror.reconciledAt >= 36000 &&
+        !input.musicBusy && session.displeasure < 80 && roll < profile.probability * 0.55) candidates.push("reprise");
+  }
   if (session.displeasure >= 80 && (signal === "severe" || signal === "observe")) candidates.push("caps");
   if (signal === "disregard" && ["warning", "final-warning"].includes(horror.notice) && session.displeasure >= 80) candidates.push("keenchh");
   if (signal === "observe" && adaptive && session.displeasure >= 95) candidates.push("brink");
@@ -82,12 +92,14 @@ export function chooseIntrusion(run, signal, input) {
     .sort((a, b) => HORROR_EVENTS[b].priority - HORROR_EVENTS[a].priority)[0] ?? null;
 }
 
-export function startIntrusion(state, id, now, app) {
+export function startIntrusion(state, id, now, app, roll = 0) {
   const serial = state.serial + 1;
   return {
     ...state, serial, lastAt: now,
     counts: { ...state.counts, [id]: (state.counts[id] ?? 0) + 1 },
-    active: { id, serial, frame: 0, app },
+    active: { id, serial, frame: 0, app,
+      ...(id === "pursuitGap" ? { resume: roll < 0.08 ? "immediate" : roll < 0.16 ? "fade" : "pulse" } : {}),
+    },
   };
 }
 

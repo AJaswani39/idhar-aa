@@ -343,3 +343,26 @@ test("scoped horror pauses preserve adaptive phase and reconciliation can cancel
   assert.equal(player.getSnapshot().initiator, undefined);
   assert.equal(player.getSnapshot().playing, false);
 });
+
+test("Death Gate invalidates an unresolved reprise and a scheduled corruption tempo step", async () => {
+  let resolveContext;
+  const mocked = fixture(() => new Promise((resolve) => { resolveContext = resolve; }));
+  const pending = mocked.player.playReprise();
+  mocked.player.interrupt("phase", "SILENCE");
+  resolveContext(mocked.context);
+  await pending;
+  assert.equal(mocked.sources.length, 0);
+
+  const live = fixture();
+  live.player.setDangerTempo(83, { profile: 3, entrance: "D" });
+  await settle();
+  assert.equal(live.sources[0].offset, 0);
+  assert.ok(live.sources[0].loopStart > 2.8);
+  live.player.setDangerTempo(160, { profile: 3 });
+  assert.equal(live.sources.length, 2);
+  assert.equal(live.sources[0].stopTime, live.sources[1].when);
+  live.player.interrupt("phase", "SILENCE");
+  await settle();
+  assert.ok(live.sources.every((source) => source.stopped && source.stopTime === undefined));
+  assert.equal(live.player.getSnapshot().initiator, undefined);
+});

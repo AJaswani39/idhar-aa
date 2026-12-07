@@ -90,3 +90,26 @@ test("three fictional location queries schedule one proximity event and retain t
   run = frame(run);
   assert.equal(observe(run, { app: "terminal" }).horror.counts.proximity, 1);
 });
+
+test("interrupted pursuit and reprise are bounded and leave story state alone", () => {
+  const initial = playing(90, 3);
+  const danger = { ...initial, horror: { ...initial.horror, counts: { caps: 1 } } };
+  const gap = observe(danger, { adaptive: true, settings: { intensity: "COSMIC" } });
+  assert.equal(gap.horror.active.id, "pursuitGap");
+  assert.equal(frame(gap).session, danger.session);
+  assert.notEqual(chooseIntrusion(danger, "observe", input({
+    adaptive: true, settings: { intensity: "VENGEANCE", disableJumpscares: true },
+  })), "pursuitGap");
+  const apology = reduceGamePhase(danger, { type: "session",
+    action: { type: "displeasure", change: COSMIC_ACTIONS.APOLOGIZE }, horrorInput: input({ pursuitStarted: true }) });
+  assert.equal(apology.horror.reconciledAt, 90000);
+  const reconcile = reduceGamePhase(apology, { type: "session",
+    action: { type: "dismiss-communication", id: apology.session.behavior.messages[0] } });
+  const eligible = { now: 150000, settings: { intensity: "VENGEANCE" } };
+  const callback = observe(reconcile, eligible);
+  assert.equal(callback.horror.active.id, "reprise");
+  const done = frame(callback);
+  assert.equal(done.session, reconcile.session);
+  assert.notEqual(observe(done, { ...eligible, now: 250000 }).horror.active?.id, "reprise");
+  assert.notEqual(observe(reconcile, { ...eligible, musicBusy: true }).horror.active?.id, "reprise");
+});

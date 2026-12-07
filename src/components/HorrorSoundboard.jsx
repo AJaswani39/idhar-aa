@@ -1,8 +1,9 @@
+import { corruptionProfile } from "../engine/tritoneCorruption";
 import { useEffect, useRef, useState } from "react";
 import { createAudioMixer, DEFAULT_MIX } from "../engine/audioMixer";
 import { createCosmicAudioPlayer } from "../engine/soundEngine";
 import { createMusicPlayer } from "../engine/musicPlayer";
-import { SOUNDTRACK } from "../engine/soundtrackRegistry";
+import { SOUNDTRACK, TRITONE_TEMPOS } from "../engine/soundtrackRegistry";
 import { DEFAULT_HORROR, HORROR_EVENTS } from "../engine/horrorDirector";
 import AudioControls from "./AudioControls";
 import { HorrorPresentation, HorrorSettings } from "./HorrorIntrusion";
@@ -14,6 +15,8 @@ export default function HorrorSoundboard() {
   const [active, setActive] = useState(null);
   const [status, setStatus] = useState("Ready");
   const [app, setApp] = useState("files");
+  const [tempo, setTempo] = useState(83);
+  const [entrance, setEntrance] = useState("A");
   const context = useRef(null);
   const timer = useRef(null);
   const run = useRef(0);
@@ -45,7 +48,9 @@ export default function HorrorSoundboard() {
   function stop() {
     run.current += 1;
     clearTimeout(timer.current);
-    audio.cancel();
+    music.interrupt("preview", "SILENCE");
+    music.release("preview-gap");
+    music.release("preview");
     music.stop();
     setActive(null);
     setStatus("Preview stopped");
@@ -72,7 +77,23 @@ export default function HorrorSoundboard() {
       timer.current = setTimeout(() => frame(index + 1), step.duration);
     }
     setStatus(event.label);
-    if (id === "brink") {
+    if (id === "reprise") {
+      void music.playReprise();
+      frame(0);
+    } else if (id === "pursuitGap") {
+      music.setDangerTempo(tempo, { profile: corruptionProfile(settings), entrance });
+      timer.current = setTimeout(() => {
+        if (run.current !== ticket) return;
+        music.setDangerResume("fade");
+        music.interrupt("preview-gap", "PAUSE");
+        setStatus("Interrupted pursuit · silence");
+        timer.current = setTimeout(() => {
+          if (run.current !== ticket) return;
+          music.release("preview-gap");
+          setStatus("Pursuit resumed");
+        }, event.frames[0].duration);
+      }, 2200);
+    } else if (id === "brink") {
       music.play(SOUNDTRACK.find(({ id: trackId }) => trackId === "tritonefinity"));
       timer.current = setTimeout(() => frame(0), 1400);
     } else frame(0);
@@ -91,6 +112,43 @@ export default function HorrorSoundboard() {
       <div className="soundboard-play">
         {Object.entries(HORROR_EVENTS).map(([id, event]) => <button key={id} onClick={() => preview(id)}>{event.label}</button>)}
       </div>
+      <fieldset>
+        <legend>Tritonefinity corruption</legend>
+        <label>Tempo <select aria-label="Corruption tempo" value={tempo} onChange={(event) => setTempo(Number(event.target.value))}>
+          {TRITONE_TEMPOS.map((bpm) => <option key={bpm} value={bpm}>{bpm} BPM</option>)}
+        </select></label>
+        <label>Entrance <select aria-label="Corruption entrance" value={entrance} onChange={(event) => setEntrance(event.target.value)}>
+          <option value="A">A · Full arrangement</option>
+          <option value="B">B · Organ first</option>
+          <option value="C">C · Bass and distant organ</option>
+          <option value="D">D · Interrupted motif</option>
+        </select></label>
+        <div className="soundboard-play">
+          <button onClick={() => {
+            stop();
+            music.play(SOUNDTRACK.find(({ id }) => id === "tritonefinity"));
+            setStatus("Original Tritonefinity");
+          }}>Play original</button>
+          <button onClick={() => {
+            stop();
+            music.setDangerTempo(tempo, { profile: corruptionProfile(settings), entrance });
+            setStatus(`Corruption preview · ${tempo} BPM`);
+          }}>Play selected stage</button>
+          <button onClick={stop}>Emergency Stop Audio</button>
+          <button onClick={() => {
+            const ticket = run.current;
+            if (!music.getSnapshot().initiator) music.setDangerTempo(160, { profile: corruptionProfile(settings), entrance: "A" });
+            clearTimeout(timer.current);
+            setActive(null);
+            music.release("preview-gap");
+            timer.current = setTimeout(() => {
+              if (run.current !== ticket) return;
+              music.setDangerTempo(null);
+              setStatus("Reconciliation · tempo and layers receding");
+            }, 1700);
+          }}>Preview reconciliation</button>
+        </div>
+      </fieldset>
       <div className="horror-preview-stage">
         {active && <HorrorPresentation active={active} settings={settings} chapter={5} inline />}
       </div>
@@ -102,6 +160,8 @@ export default function HorrorSoundboard() {
           setSettings(DEFAULT_HORROR);
           setMix(DEFAULT_MIX);
           setApp("files");
+          setTempo(83);
+          setEntrance("A");
           setStatus("Ready");
         }}>Reset Preview</button>
       </div>

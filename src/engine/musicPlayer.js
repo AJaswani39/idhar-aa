@@ -71,6 +71,8 @@ export function createMusicPlayer({ mixer, enableAudio, tracks = SOUNDTRACK, can
     if (override.active) {
       snapshot = {
         ...snapshot, track: dangerTrack, initiator: "Instance 0", position: override.position,
+        pursuitStarted: override.hasSounded,
+        corruption: override.bpm ? override.profile * (override.bpm - 70) / 270 : 0,
         infinite: true, playing: override.playing, blocked: true, wantsPlay: true, error: override.error,
       };
     }
@@ -293,7 +295,8 @@ export function createMusicPlayer({ mixer, enableAudio, tracks = SOUNDTRACK, can
       if (promote()) void queueNext();
       if (current || danger.snapshot().active) publish();
     },
-    setDangerTempo(bpm, { interrupted = false } = {}) {
+    setDangerTempo(bpm, options = {}) {
+      const { interrupted = false } = options;
       if (!dangerTrack || interruptions.has("phase")) return;
       if (bpm !== null && !danger.snapshot().active) {
         wantsPlay = false;
@@ -301,8 +304,13 @@ export function createMusicPlayer({ mixer, enableAudio, tracks = SOUNDTRACK, can
         halt();
       }
       if (bpm === null && interrupted && danger.snapshot().active) danger.cancel();
-      else danger.setTempo(bpm);
+      else danger.setTempo(bpm, options);
     },
+    setDangerResume(style) { danger.setResumeStyle(style); },
+    playReprise() {
+      if (!current && !wantsPlay && !pending && !mode()) return danger.playReprise();
+    },
+    stopReprise: danger.stopReprise,
     setLibrary(session) {
       const next = tracks.filter((entry) => trackAvailability(entry, session) === "Playable");
       if (next.length === available.length && next.every((entry, index) => entry === available[index])) return;
@@ -318,6 +326,7 @@ export function createMusicPlayer({ mixer, enableAudio, tracks = SOUNDTRACK, can
     },
     play(entry = track) {
       if (!entry || !available.includes(entry) || snapshot.blocked) return;
+      danger.stopReprise();
       prospective = Promise.resolve(enableAudio()).catch(() => undefined);
       manualStart += 1;
       terminated = false;
@@ -393,6 +402,7 @@ export function createMusicPlayer({ mixer, enableAudio, tracks = SOUNDTRACK, can
     },
     interrupt(key, interruption) {
       interruptions.set(key, interruption);
+      danger.stopReprise();
       if (key === "phase" || interruption === "SILENCE") danger.cancel();
       if (interruption === "STOP" && !danger.snapshot().active) {
         stop();
