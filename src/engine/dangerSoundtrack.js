@@ -1,5 +1,8 @@
 import { renderScore, tritonefinity, TRITONE_TEMPOS } from "./soundtrackRegistry.js";
 
+const STAGE_LEVELS = [0.83, 0.91, 1, 1.09, 1.18];
+const SOURCE_FADE = 0.006;
+
 export function dangerTempo(displeasure) {
   if (displeasure < 80 || displeasure >= 100) return null;
   if (displeasure >= 98) return 160;
@@ -19,15 +22,26 @@ export function createDangerSoundtrack({ mixer, enableAudio, onChange }) {
   let pending;
   let paused = false;
   let active = false;
-  let saved = { bpm: 83, bar: 0 };
+  let saved = { bpm: 83, bar: 0, level: STAGE_LEVELS[0] };
   let fading = false;
   let hasSounded = false;
   let unavailable = false;
 
+  function levelAt(item, time) {
+    if (item.fade && time >= item.fade.start) {
+      return item.fade.level * Math.exp(-6 * (time - item.fade.start) / item.barLength);
+    }
+    const progress = Math.max(0, Math.min(1, (time - item.start - SOURCE_FADE) / item.barLength));
+    return item.fromLevel + (item.toLevel - item.fromLevel) * progress;
+  }
+
   function phase() {
     if (!voice) return saved;
     const elapsed = Math.max(0, context.currentTime - voice.start);
-    return { bpm: voice.bpm, bar: (voice.bar + elapsed / voice.barLength) % 12 };
+    return {
+      bpm: voice.bpm, bar: (voice.bar + elapsed / voice.barLength) % 12,
+      level: levelAt(voice, context.currentTime),
+    };
   }
 
   function getLoop(bpm) {
@@ -56,10 +70,13 @@ export function createDangerSoundtrack({ mixer, enableAudio, onChange }) {
 
     if (target === null && index === 0 && !nextVoice) {
       fading = true;
-      const now = context.currentTime;
-      const end = now + voice.barLength;
-      voice.gain.gain.setTargetAtTime(0, now, voice.barLength / 6);
-      voice.source.stop(end);
+      const start = Math.max(context.currentTime, voice.start + SOURCE_FADE);
+      const level = levelAt(voice, start);
+      voice.fade = { start, level };
+      voice.gain.gain.cancelScheduledValues(start);
+      voice.gain.gain.linearRampToValueAtTime(level, start);
+      voice.gain.gain.setTargetAtTime(0, start, voice.barLength / 6);
+      voice.source.stop(start + voice.barLength);
       return;
     }
 
@@ -74,15 +91,17 @@ export function createDangerSoundtrack({ mixer, enableAudio, onChange }) {
       boundary = context.currentTime + barsToDownbeat * voice.barLength;
     }
     const bar = Math.round(live.bar + (boundary - context.currentTime) / voice.barLength) % 12;
-    nextVoice = schedule(bpm, bar, boundary);
-    const fadeStart = Math.max(context.currentTime, boundary - 0.006);
-    voice.gain.gain.setValueAtTime(1, fadeStart);
+    nextVoice = schedule(bpm, bar, boundary, levelAt(voice, boundary));
+    const fadeStart = Math.max(context.currentTime, boundary - SOURCE_FADE);
+    voice.gain.gain.cancelScheduledValues(fadeStart);
+    voice.gain.gain.linearRampToValueAtTime(levelAt(voice, fadeStart), fadeStart);
     voice.gain.gain.linearRampToValueAtTime(0, boundary);
     voice.source.stop(boundary);
   }
 
-  function schedule(bpm, bar, start) {
+  function schedule(bpm, bar, start, fromLevel) {
     const loop = getLoop(bpm);
+    const toLevel = STAGE_LEVELS[TRITONE_TEMPOS.indexOf(bpm)];
     const source = context.createBufferSource();
     const gain = context.createGain();
     source.buffer = loop.buffer;
@@ -90,10 +109,11 @@ export function createDangerSoundtrack({ mixer, enableAudio, onChange }) {
     source.loopStart = loop.start;
     source.loopEnd = loop.buffer.duration;
     gain.gain.setValueAtTime(0, start);
-    gain.gain.linearRampToValueAtTime(1, start + 0.006);
+    gain.gain.linearRampToValueAtTime(fromLevel, start + SOURCE_FADE);
+    gain.gain.linearRampToValueAtTime(toLevel, start + SOURCE_FADE + loop.barLength);
     source.connect(gain);
     gain.connect(mixer.bus(context, "music"));
-    const item = { source, gain, start, bpm, bar, barLength: loop.barLength };
+    const item = { source, gain, start, bpm, bar, barLength: loop.barLength, fromLevel, toLevel };
     source.onended = () => {
       if (voice !== item) return;
       item.source.disconnect();
@@ -136,7 +156,7 @@ export function createDangerSoundtrack({ mixer, enableAudio, onChange }) {
     active = false;
     unavailable = false;
     hasSounded = false;
-    saved = { bpm: 83, bar: 0 };
+    saved = { bpm: 83, bar: 0, level: STAGE_LEVELS[0] };
     onChange();
   }
 
@@ -160,7 +180,7 @@ export function createDangerSoundtrack({ mixer, enableAudio, onChange }) {
       context = running;
       const bpm = saved.bpm;
       getLoop(bpm);
-      voice = schedule(bpm, saved.bar, context.currentTime);
+      voice = schedule(bpm, saved.bar, context.currentTime, saved.level);
       hasSounded = true;
       update();
     }).catch(() => {
@@ -178,7 +198,7 @@ export function createDangerSoundtrack({ mixer, enableAudio, onChange }) {
       target = bpm;
       if (!active && bpm !== null) {
         active = true;
-        saved = { bpm, bar: 0 };
+        saved = { bpm, bar: 0, level: STAGE_LEVELS[0] };
       }
       if (bpm === null && (!hasSounded || unavailable)) {
         cancel();

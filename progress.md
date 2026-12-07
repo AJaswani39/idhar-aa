@@ -33,3 +33,8 @@ Original prompt: Implement IDHAR AA v0.2.4 — Cosmic Audio Interference.
   navigation, clean Chapter I handoff, and all four contextual hints in Chromium.
   Also exercised the existing chapter, harmonic, adaptive audio and ending paths.
 - Remaining review: audible balance and testing on a physical touch device.
+
+- Retuned Tritonefinity's rhythm section and added track-local compression,
+  makeup gain and a soft limiter. The finite render is 9.5 dB louder by RMS.
+- Adaptive gain now ramps over a measure at tempo changes and fades during
+  reconciliation. Arrangement, tempo thresholds and silence routing are unchanged.

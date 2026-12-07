@@ -4,6 +4,7 @@ const DEFAULT_REPETITIONS = [4, 4, 4, 4, 4];
 const BASS_STEPS = [0, 2, 3, 5, 6, 8, 9, 11];
 const BASS_INTERVALS = [0, 7, 0, 6, 0, 7, 0, 6];
 const LEAD_MOTIF = [7, 3, 4, 7, 3, 4, 10, 9, 7, 6, 3, 1];
+const TRITONEFINITY_LEVELS = { kick: 1.65, snare: 1.75, bass: 1.55, sub: 1.4, fill: 1.15 };
 const PETRUSHKA_FINALE = [48, 52, 55, 54, 58, 61, 72, 78];
 
 export function tritonefinity(repetitions = DEFAULT_REPETITIONS, onlyTempo, { infinite = false, dangerLoop = false } = {}) {
@@ -57,24 +58,24 @@ export function tritonefinity(repetitions = DEFAULT_REPETITIONS, onlyTempo, { in
     const loopStart = time;
     measure = 0;
     for (let bar = 0; bar < 12; bar += 1) addBar(onlyTempo);
-    return { notes, duration: time, loopStart };
+    return { notes, duration: time, loopStart, tritonefinityMix: true };
   }
 
   for (const [stage, bpm] of TRITONE_TEMPOS.entries()) {
     if (onlyTempo && onlyTempo !== bpm) continue;
     for (let bar = 0; bar < repetitions[stage]; bar += 1) addBar(bpm);
   }
-  if (onlyTempo) return { notes, duration: time };
+  if (onlyTempo) return { notes, duration: time, tritonefinityMix: true };
 
   const endOfBuildup = time;
   if (infinite) {
     // Four-bar comping/fills and six-bar lead transposition realign every 12 bars.
     for (let bar = 0; bar < 12; bar += 1) addBar(TRITONE_TEMPOS.at(-1));
-    return { notes, duration: time, loopStart: endOfBuildup };
+    return { notes, duration: time, loopStart: endOfBuildup, tritonefinityMix: true };
   }
 
   for (const pitch of PETRUSHKA_FINALE) notes.push([time + 0.07, 1, pitch, 0.045, "finale"]);
-  return { notes, duration: time + 1.2, finaleStart: endOfBuildup };
+  return { notes, duration: time + 1.2, finaleStart: endOfBuildup, tritonefinityMix: true };
 }
 
 function ambient(bpm, chords, arpeggio) {
@@ -166,7 +167,46 @@ function renderVoice(rate, frames, midi, voice) {
   return data;
 }
 
-export function renderScore(context, { notes, duration }) {
+function masterTritonefinity(data, rate, loopStart) {
+  const attack = Math.exp(-1 / (0.008 * rate));
+  const release = Math.exp(-1 / (0.085 * rate));
+  const threshold = 0.14;
+  const knee = 0.48;
+  const ceiling = 0.65;
+  let envelope = 0;
+
+  function detect(peak) {
+    const smoothing = peak > envelope ? attack : release;
+    envelope = peak + smoothing * (envelope - peak);
+  }
+
+  function process(start, end) {
+    for (let i = start; i < end; i += 1) {
+      const sample = data[i];
+      detect(Math.abs(sample));
+      // A 3:1 compressor followed by makeup gain and a bounded soft peak limiter.
+      const compression = envelope > threshold ? (threshold / envelope) ** (2 / 3) : 1;
+      const output = sample * compression * 1.4;
+      const excess = Math.max(0, Math.abs(output) - knee);
+      data[i] = excess ? Math.sign(output) * (knee + excess / (1 + excess / (ceiling - knee))) : output;
+    }
+  }
+
+  if (loopStart === undefined) {
+    process(0, data.length);
+    return;
+  }
+  const seam = Math.round(loopStart * rate);
+  process(0, seam);
+  // Seed the detector with the previous cycle's tail so the loop downbeat
+  // retains its compression state when the native source wraps.
+  envelope = 0;
+  const warmup = Math.round(rate * 0.85);
+  for (let i = Math.max(seam, data.length - warmup); i < data.length; i += 1) detect(Math.abs(data[i]));
+  process(seam, data.length);
+}
+
+export function renderScore(context, { notes, duration, loopStart, tritonefinityMix }) {
   const rate = 22050;
   const buffer = context.createBuffer(1, Math.round(duration * rate), rate);
   const data = buffer.getChannelData(0);
@@ -178,8 +218,12 @@ export function renderScore(context, { notes, duration }) {
     if (!voices.has(key)) voices.set(key, renderVoice(rate, frames, midi, voice));
     const samples = voices.get(key);
     const count = Math.min(data.length - start, frames);
-    const level = volume * 0.66;
+    const level = volume * (tritonefinityMix ? (TRITONEFINITY_LEVELS[voice] ?? 1) : 0.66);
     for (let i = 0; i < count; i += 1) data[start + i] += level * samples[i];
+  }
+  if (tritonefinityMix) {
+    masterTritonefinity(data, rate, loopStart);
+    return buffer;
   }
   const peak = data.reduce((max, sample) => Math.max(max, Math.abs(sample)), 0);
   const scale = Math.min(1, 0.52 / (peak || 1));
