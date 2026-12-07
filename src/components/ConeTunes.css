@@ -8,6 +8,7 @@
 .cone-tunes-progress > span { display: flex; justify-content: space-between; flex-wrap: wrap; }
 .cone-tunes input { accent-color: #66bb88; }
 .cone-tunes-buttons { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+.cone-tunes-buttons .desktop-button { margin: 0; }
 .cone-tunes-buttons button[aria-pressed="true"],
 .cone-tunes button[aria-current="true"] { border-color: #86d3a9; color: #b4f7cb; }
 .cone-tunes-volume { display: flex; align-items: center; gap: 0.7rem; margin-block: 0.65rem; }
@@ -16,3 +17,7 @@
 .cone-tunes li small { display: inline-block; margin-inline: 0.5rem; color: #a5b5b8; }
 .cone-tunes li p { font-size: 0.85rem; }
 .cone-tunes-taskbar { max-width: 100%; white-space: normal; }
+.cone-tunes-repeat { display: flex; }
+.cone-tunes-repeat select { color: inherit; background: #161d20; border: 1px solid #455357; font: inherit; padding-inline: 0.6rem; }
+.cone-tunes-infinite { display: flex; align-items: center; gap: 0.4rem; margin-block-start: 0.65rem; }
+.cone-tunes-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

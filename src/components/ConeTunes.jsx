@@ -8,7 +8,7 @@ function formatTime(seconds) {
 
 export default function ConeTunes({ player, session, mix, onVolume }) {
   const state = useSyncExternalStore(player.subscribe, player.getSnapshot);
-  const { track, position, duration, mode } = state;
+  const { track, position, duration, mode, infinite, initiator } = state;
   useEffect(() => {
     const timer = setInterval(player.tick, 200);
     return () => clearInterval(timer);
@@ -20,16 +20,17 @@ export default function ConeTunes({ player, session, mix, onVolume }) {
         <p className="system-label">Now Playing</p>
         <h2>{track?.title ?? "No track selected"}</h2>
         {track && <p>{track.artist} · {track.album}</p>}
+        {initiator && <p role="status">Playback initiated by {initiator}</p>}
         <p className="cone-tunes-status" data-interruption={mode} role="status">
           {state.status?.join(" · ") ?? (state.error ? "Audio unavailable. Select Play to retry." :
-            state.loading ? "Loading audio…" : state.playing ? "Playing" : "Paused")}
+            state.loading || (initiator && !state.playing) ? "Loading audio…" : state.playing ? "Playing" : state.wantsPlay || position > 0 ? "Paused" : "Stopped")}
         </p>
-        <label className="cone-tunes-progress">
-          <span>Playback position <span>{formatTime(position)} / {formatTime(duration)}</span></span>
+        {!initiator && <label className="cone-tunes-progress">
+          <span>Playback position <span>{formatTime(position)} / {infinite ? "∞" : formatTime(duration)}</span></span>
           <input type="range" min="0" max={duration || 1} step="0.1" value={position}
-            aria-valuetext={`${formatTime(position)} of ${formatTime(duration)}`}
+            aria-valuetext={infinite ? formatTime(position) : `${formatTime(position)} of ${formatTime(duration)}`}
             disabled={!duration || blocked} onChange={(event) => player.seek(Number(event.target.value))} />
-        </label>
+        </label>}
         <div className="cone-tunes-buttons">
           <button className="desktop-button" disabled={blocked} onClick={() => player.navigate(-1)}>Previous</button>
           <button className="desktop-button" disabled={blocked || !track}
@@ -37,9 +38,24 @@ export default function ConeTunes({ player, session, mix, onVolume }) {
             {state.wantsPlay ? "Pause" : "Play"}
           </button>
           <button className="desktop-button" disabled={blocked} onClick={() => player.navigate(1)}>Next</button>
-          <button className="desktop-button" aria-pressed={state.repeat} onClick={player.toggleRepeat}>Repeat</button>
-          <button className="desktop-button" aria-pressed={state.shuffle} onClick={player.toggleShuffle}>Shuffle</button>
+          <button className="desktop-button" disabled={!track || Boolean(initiator)} onClick={player.stop}>Stop</button>
+          <label className="cone-tunes-repeat">
+            <span className="cone-tunes-sr-only">Repeat mode</span>
+            <select value={state.repeat} disabled={infinite || Boolean(initiator)} onChange={(event) => player.setRepeat(event.target.value)}>
+              <option value="off">Repeat Off</option>
+              <option value="all">Repeat All</option>
+              <option value="one">Repeat One</option>
+            </select>
+          </label>
+          <button className="desktop-button" aria-pressed={state.shuffle} disabled={Boolean(initiator)} onClick={player.toggleShuffle}>Shuffle</button>
         </div>
+        {track?.infiniteSource && !initiator && (
+          <label className="cone-tunes-infinite">
+            <input type="checkbox" checked={infinite} disabled={blocked}
+              onChange={(event) => player.setInfinite(event.target.checked)} />
+            Infinite Tritonefinity
+          </label>
+        )}
         <label className="cone-tunes-volume">
           Music volume
           <input type="range" min="0" max="100" value={Math.round(mix.music * 100)}
@@ -70,9 +86,9 @@ export default function ConeTunes({ player, session, mix, onVolume }) {
 }
 
 export function ConeTunesTaskbar({ player, onOpen }) {
-  const { track, playing, mode, status } = useSyncExternalStore(player.subscribe, player.getSnapshot);
-  if (!playing && !mode) return null;
+  const { track, playing, mode, status, initiator } = useSyncExternalStore(player.subscribe, player.getSnapshot);
+  if (!playing && !mode && !initiator) return null;
   return <button className="desktop-button cone-tunes-taskbar" onClick={onOpen}>
-    <span aria-live="polite">♫ {status?.[0] ?? track?.title}</span>
+    <span aria-live="polite">♫ {status?.[0] ?? (initiator ? `${track?.title} · ${initiator}` : track?.title)}</span>
   </button>;
 }

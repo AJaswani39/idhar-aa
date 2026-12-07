@@ -1,26 +1,80 @@
 export const TRITONE_TEMPOS = [83, 100, 125, 140, 160];
 
-export function tritonefinity(repetitions = [3, 3, 3, 3, 3], onlyTempo) {
+const DEFAULT_REPETITIONS = [4, 4, 4, 4, 4];
+const BASS_STEPS = [0, 2, 3, 5, 6, 8, 9, 11];
+const BASS_INTERVALS = [0, 7, 0, 6, 0, 7, 0, 6];
+const LEAD_MOTIF = [7, 3, 4, 7, 3, 4, 10, 9, 7, 6, 3, 1];
+const PETRUSHKA_FINALE = [48, 52, 55, 54, 58, 61, 72, 78];
+
+export function tritonefinity(repetitions = DEFAULT_REPETITIONS, onlyTempo, { infinite = false, dangerLoop = false } = {}) {
   const notes = [];
   let time = 0;
   let measure = 0;
+  function addBar(bpm) {
+    const eighth = 20 / bpm;
+    const bassRoot = 36 + measure % 4 * 3;
+    const transposition = measure * 2 % 12;
+    for (let pulse = 0; pulse < 12; pulse += 1) {
+      const at = time + pulse * eighth;
+      const downbeat = pulse % 3 === 0;
+      const accent = downbeat ? 1 : 0.72;
+      // The organ traverses all twelve chromatic pairs in each bar.
+      notes.push([at, eighth * 0.76 + 0.055, 48 + pulse, 0.048 * accent * 0.7, "organ"]);
+      notes.push([at, eighth * 0.76 + 0.055, 54 + pulse, 0.043 * accent * 0.7, "organ"]);
+      const bassIndex = BASS_STEPS.indexOf(pulse);
+      if (bassIndex >= 0) {
+        const midi = bassRoot + BASS_INTERVALS[bassIndex];
+        notes.push([at, eighth * 1.1 + 0.055, midi, 0.105 * 0.8, "bass"]);
+        notes.push([at, eighth * 0.85 + 0.06, midi - 12, 0.036 * 0.8, "sub"]);
+      }
+      if ([0, 5, 6, 8, 11].includes(pulse)) {
+        notes.push([at, 0.24, 0, (pulse === 0 || pulse === 6 ? 0.18 : 0.11) * 0.8, "kick"]);
+      }
+      if (pulse === 3 || pulse === 9) {
+        notes.push([at, 0.14, 0, 0.15 * 0.8, "snare"]);
+        notes.push([at, 0.105, 50, 0.035 * 0.8, "bass"]);
+      }
+      notes.push([at, downbeat ? 0.075 : 0.04, 0, (downbeat ? 0.064 : 0.031) * 0.8, "hat"]);
+      if (measure % 4 === 3 && pulse >= 9) notes.push([at, 0.09, 0, 0.07 * 0.8, "fill"]);
+      if (pulse % 3 === 1) {
+        const chordRoot = 53 + (measure * 3 + Math.floor(pulse / 3) * 3) % 12;
+        for (const interval of [0, 4, 10, 13]) {
+          notes.push([at, eighth * 0.43 + 0.07, chordRoot + interval, 0.027 * 0.55, "comping"]);
+        }
+      }
+      if (bpm >= 125 || (pulse !== 5 && pulse !== 11)) {
+        notes.push([at, eighth * 0.65 + 0.07, 72 + (LEAD_MOTIF[pulse] + transposition) % 17, 0.047 * 0.6, "lead"]);
+      }
+    }
+    time += eighth * 12;
+    measure += 1;
+  }
+
+  if (dangerLoop) {
+    // Render a preceding bar so the wrapped downbeat includes the same tails.
+    measure = 11;
+    addBar(onlyTempo);
+    const loopStart = time;
+    measure = 0;
+    for (let bar = 0; bar < 12; bar += 1) addBar(onlyTempo);
+    return { notes, duration: time, loopStart };
+  }
+
   for (const [stage, bpm] of TRITONE_TEMPOS.entries()) {
     if (onlyTempo && onlyTempo !== bpm) continue;
-    const beat = 60 / bpm;
-    for (let bar = 0; bar < repetitions[stage]; bar += 1, measure += 1) {
-      const root = 48 + measure % 12;
-      notes.push([time, beat * 3.8, root - 12, 0.2]);
-      for (const [step, offset, length] of [[0, 0, 2.6], [3, 6, 2], [6, 12, 2], [9, 6, 2.5]]) {
-        notes.push([time + step * beat / 3, length * beat / 3, root + offset, 0.29]);
-      }
-      notes.push([time + beat * 2, beat * 1.9, root + 6, 0.13]);
-      if (stage >= 2) notes.push([time + beat * 7 / 3, beat / 3, root + 18, 0.15]);
-      if (stage >= 3) notes.push([time + beat * 11 / 3, beat / 3, root + 13, 0.15]);
-      if (stage === 4) notes.push([time + beat, beat * 2.8, root + 1, 0.13]);
-      time += beat * 4;
-    }
+    for (let bar = 0; bar < repetitions[stage]; bar += 1) addBar(bpm);
   }
-  return { notes, duration: time };
+  if (onlyTempo) return { notes, duration: time };
+
+  const endOfBuildup = time;
+  if (infinite) {
+    // Four-bar comping/fills and six-bar lead transposition realign every 12 bars.
+    for (let bar = 0; bar < 12; bar += 1) addBar(TRITONE_TEMPOS.at(-1));
+    return { notes, duration: time, loopStart: endOfBuildup };
+  }
+
+  for (const pitch of PETRUSHKA_FINALE) notes.push([time + 0.07, 1, pitch, 0.045, "finale"]);
+  return { notes, duration: time + 1.2, finaleStart: endOfBuildup };
 }
 
 function ambient(bpm, chords, arpeggio) {
@@ -59,8 +113,12 @@ export const SOUNDTRACK = Object.freeze([
   track("moochh", "Moochh Groove", "Playful jazz-inspired instrumental."),
   track("instance", "Instance 0", "Mysterious quartal harmonies."),
   track("null-zone", "Null Zone", "Sparse ambient textures. Reserved for listening in ConeOS."),
-  track("tritonefinity", "Tritonefinity", "An accelerating chromatic ascent in compound quadruple meter.",
-    procedural(tritonefinity(), TRITONE_TEMPOS, "12/8")),
+  track("tritonefinity", "Tritonefinity", "A 12/8 fusion buildup with chromatic organ tritones and a Petrushka finale.",
+    {
+      ...procedural(tritonefinity(), TRITONE_TEMPOS, "12/8"),
+      artist: "Big Moochh", album: "The Keenchh Sessions",
+      infiniteSource: tritonefinity(undefined, undefined, { infinite: true }),
+    }),
   track("bittersweet", "Bittersweet", "Reserved for an original piano composition."),
   track("recording", "Unidentified Recording", "Restricted narrative recording.", {
     unlock: { event: "unidentified-recording-recovered" }, restrictions: "Reserved for a future narrative event",
@@ -74,19 +132,54 @@ export function trackAvailability(entry, session = {}) {
   return "Playable";
 }
 
+function voiceSample(voice, phase, seconds, noise, previousNoise) {
+  switch (voice) {
+    case "organ": return Math.sin(phase) + 0.27 * Math.sin(phase * 2) + 0.12 * Math.sin(phase * 3);
+    case "sub": return Math.sin(phase);
+    case "bass":
+    case "comping":
+    case "lead":
+    case "finale": return (Math.sin(phase) - Math.sin(phase * 3) / 9 + Math.sin(phase * 5) / 25) * 0.85;
+    case "kick": return Math.sin(2 * Math.PI * (47 * seconds + 2.5 * (1 - Math.exp(-36 * seconds)))) * Math.exp(-17 * seconds);
+    case "fill": return (noise - previousNoise * 0.35) * Math.exp(-30 * seconds);
+    case "snare": return (0.75 * noise + 0.25 * Math.sin(2 * Math.PI * 174 * seconds)) * Math.exp(-23 * seconds);
+    case "hat": return (noise - previousNoise) * 0.6 * Math.exp(-39 * seconds);
+    default: return Math.sin(phase) + 0.17 * Math.sin(phase * 2);
+  }
+}
+
+function renderVoice(rate, frames, midi, voice) {
+  const data = new Float32Array(frames);
+  const frequency = 2 * Math.PI * 440 * 2 ** ((midi - 69) / 12) / rate;
+  const percussive = ["kick", "snare", "hat", "fill"].includes(voice);
+  const attack = rate * (percussive ? 0.002 : voice ? 0.009 : 0.055);
+  const release = rate * (percussive ? 0.015 : voice === "finale" ? 0.3 : voice ? 0.06 : 0.13);
+  let seed = 12839;
+  let previousNoise = 0;
+  for (let i = 0; i < frames; i += 1) {
+    const envelope = Math.min(1, i / attack, (frames - 1 - i) / release) * (1 - 0.48 * i / frames);
+    if (percussive) seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const noise = seed / 2147483648 - 1;
+    data[i] = envelope * voiceSample(voice, i * frequency, i / rate, noise, previousNoise);
+    previousNoise = noise;
+  }
+  return data;
+}
+
 export function renderScore(context, { notes, duration }) {
   const rate = 22050;
-  const buffer = context.createBuffer(1, Math.ceil(duration * rate), rate);
+  const buffer = context.createBuffer(1, Math.round(duration * rate), rate);
   const data = buffer.getChannelData(0);
-  for (const [time, length, midi, volume] of notes) {
+  const voices = new Map();
+  for (const [time, length, midi, volume, voice] of notes) {
     const start = Math.round(time * rate);
-    const count = Math.min(data.length - start, Math.round(length * rate));
-    const frequency = 2 * Math.PI * 440 * 2 ** ((midi - 69) / 12) / rate;
-    for (let i = 0; i < count; i += 1) {
-      const envelope = Math.min(1, i / (0.055 * rate), (count - i) / (0.13 * rate)) * (1 - 0.48 * i / count);
-      const phase = i * frequency;
-      data[start + i] += volume * envelope * (Math.sin(phase) + 0.17 * Math.sin(phase * 2)) * 0.66;
-    }
+    const frames = Math.round(length * rate);
+    const key = `${voice}:${midi}:${frames}`;
+    if (!voices.has(key)) voices.set(key, renderVoice(rate, frames, midi, voice));
+    const samples = voices.get(key);
+    const count = Math.min(data.length - start, frames);
+    const level = volume * 0.66;
+    for (let i = 0; i < count; i += 1) data[start + i] += level * samples[i];
   }
   const peak = data.reduce((max, sample) => Math.max(max, Math.abs(sample)), 0);
   const scale = Math.min(1, 0.52 / (peak || 1));

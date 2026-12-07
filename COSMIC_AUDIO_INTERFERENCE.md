@@ -7,21 +7,32 @@ event and has no audio source.
 
 ## Tritonefinity
 
-The prototype uses 12/8 with four dotted-quarter beats per bar. The five tempo
-stages are 83, 100, 125, 140 and 160 dotted-quarter BPM. Each stage defaults to
-three bars. Pass five bar counts to `tritonefinity()` to change the repetitions.
-Tempo changes occur on bar lines. The development soundboard can audition each
-stage in isolation.
+Tritonefinity is adapted from the supplied standalone arrangement. It uses
+12/8 with four dotted-quarter beats per bar. The five tempo stages are 83,
+100, 125, 140 and 160 dotted-quarter BPM, each with four bars by default.
+Pass five bar counts to `tritonefinity()` to change the repetitions. The
+development soundboard can audition each stage in isolation.
 
-The motif starts on eighth-note subdivisions 1, 4, 7 and 10, voiced as root,
-raised fourth, upper root and raised fourth. A sustained pedal sits an octave
-below the motif. From the third beat, the raised fourth overlaps the motif.
-The motif advances chromatically by a semitone per bar, beginning C–F♯, C♯–G,
-D–A♭ and E♭–A. The pitch classes wrap into the original octave after twelve bars.
-The later stages add an upper raised fourth on the eighth subdivision, a
-semitone above the upper root on the last subdivision, and a sustained flat
-second in the fastest stage. The final bar keeps its tritone and flat-second
-tension through the envelope decay.
+The cosmic organ plays a different tritone on each eighth note, starting
+C–F♯, C♯–G, D–A♭ and E♭–A and wrapping by octave each bar. The bass rocks
+between roots, fifths and tritones over a four-bar cycle. The drums alternate
+kick accents and snare backbeats, with subdivided hats and a fourth-bar fill.
+Syncopated dominant chords answer a transposing lead whose complete motif
+enters at 125 BPM. All parts use the same subdivision grid.
+
+Finite playback ends with the reference's eight-note Petrushka voicing,
+including C and F♯ major triads. This chord is part of the soundtrack on the
+MUSIC bus. It does not invoke the narrative Petrushka cue or Cosmic Silence.
+
+Repeat Off plays through the rest of the library once. Repeat All wraps at the
+end of the library, and Repeat One uses a native whole-track loop. ConeTunes
+schedules the next track on the audio clock as soon as its buffer is ready.
+
+Infinite Tritonefinity plays the four-bar stages without the finale and
+continues through a 12-bar cycle at 160 BPM. The cycle keeps the organ,
+four-bar comping and kit fills, and six-bar lead transposition in phase.
+The position slider shows the intro and one continuation cycle. Temporary
+interruptions preserve that position. Stop resets it to the start.
 
 ## Audio routing and priority
 
@@ -71,3 +82,35 @@ narrative controllers. Dev soundboard previews run in an isolated page.
    and allows the one-time greeting again.
 6. Open `/harmonic-soundboard` on the development server. Preview each tempo
    stage and test Duck, Pause, Hold, Resume / Release and Stop All Audio.
+
+## Adaptive danger soundtrack
+
+Instance 0 takes over ConeTunes during eligible desktop gameplay. The music
+uses the same Tritonefinity score as the standalone arrangement. The
+controller generates a 12-bar loop at each tempo from the shared organ, bass,
+drum, comping and lead parts. There is one active source and at most one
+scheduled successor. A tempo change uses the next measure boundary and keeps
+the ensemble's current bar in the 12-bar phrase. The internal threshold map
+is in `src/engine/dangerSoundtrack.js`.
+
+Canonical harmonics can duck or interrupt the override. A temporary interruption
+saves the position in the phrase. Reconciliation lowers the tempo one stage
+per bar and fades out at the lowest tempo. Ordinary playback remains available
+afterward and resumes only when the player presses Play. The Death Gate
+immediately cancels both active and scheduled music.
+
+### Manual check
+
+1. Play Tritonefinity from the library and switch apps. Verify ordinary
+   playback and then stop it.
+2. In an early run, disconnect the Cosmic Network four times. Acknowledge the
+   intermediate communication as needed. After the genuine warning, open
+   ConeTunes and verify the Instance 0 label and the full fusion arrangement.
+3. Switch apps while it plays. Toggle master mute and confirm it covers both the
+   soundtrack and harmonic cues. Return to ConeTunes and check the label.
+4. Apologize through Task Manager. Hear the override wind down. Open ConeTunes
+   and verify ordinary playback is available again.
+5. In a fresh run, terminate twice and disconnect twice. Dismiss intermediate
+   communications as needed. Listen for the quicker entrance after the warning.
+   Take one more hostile action and verify immediate silence at the Death Gate.
+   Follow the existing consequence sequence to an ending.

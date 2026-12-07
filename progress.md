@@ -10,3 +10,16 @@ Original prompt: Implement IDHAR AA v0.2.4 — Cosmic Audio Interference.
   paths, the Void Bell, New Game and the soundboard.
 - Remaining review: listen to the score and transitions on real output hardware.
   Original recording slots are ready for developer audio.
+
+- Added Repeat Off, All and One, manual Stop and Infinite Tritonefinity.
+- The 160 BPM continuation uses a single native audio loop. Offline Chromium
+  rendered three sample-identical cycles. The browser flow verified the
+  warning resume offset and no music starts during punishment.
+
+- Adapted the supplied Tritonefinity arrangement into the soundtrack registry.
+  The finite arrangement ends on its eight-note Petrushka voicing. Infinite
+  playback follows the same buildup and loops the full ensemble at 160 BPM.
+
+- Added the Instance 0 danger soundtrack using the existing Tritonefinity score.
+  Adaptive playback changes tempo at measure boundaries, reconciles via a
+  stepped slowdown and fade, and cancels at the Death Gate.

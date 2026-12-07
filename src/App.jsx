@@ -5,6 +5,7 @@ import { DREAD_SCENES } from "./engine/dreadEngine";
 import { AUDIO_CONTEXT } from "./engine/cosmicHarmonicRegistry";
 import { selectGameplayCue } from "./engine/harmonicNarrative";
 import { createAudioMixer, DEFAULT_MIX } from "./engine/audioMixer";
+import { dangerTempo } from "./engine/dangerSoundtrack";
 import { createMusicPlayer, harmonicInterruption } from "./engine/musicPlayer";
 import { createCommunication } from "./engine/communicationEngine";
 import AudioControls from "./components/AudioControls";
@@ -99,6 +100,12 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
     } else music.release("phase");
     audioPlayer.setMode(audioMode);
   }, [audioMode, audioPlayer, desktopReady, music]);
+
+  useLayoutEffect(() => {
+    if (desktopReady && audioMode === AUDIO_CONTEXT.GAMEPLAY && !pastDeathGate) {
+      music.setDangerTempo(dangerTempo(displeasure));
+    }
+  }, [audioMode, desktopReady, displeasure, music, pastDeathGate]);
 
   useEffect(() => { music.setLibrary(session); }, [music, session]);
 
@@ -235,7 +242,7 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
       return JSON.stringify({
         phase, chapter: session.story.chapter, zoneStage, communication: showGreeting ? musicGreeting.content : communicationId,
         audioMode, track: playback.track?.title, playing: playback.playing, position: playback.position,
-        interruption: playback.mode,
+        interruption: playback.mode, initiator: playback.initiator,
       });
     };
     return () => { delete window.render_game_to_text; };

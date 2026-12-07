@@ -1,3 +1,4 @@
+import { createDangerSoundtrack } from "./dangerSoundtrack.js";
 import { SOUNDTRACK, renderScore, trackAvailability } from "./soundtrackRegistry.js";
 
 export const INTERRUPTION = Object.freeze({ DUCK: 1, PAUSE: 2, HOLD: 3, STOP: 4, SILENCE: 5 });
@@ -24,152 +25,247 @@ export function createMusicPlayer({ mixer, enableAudio, tracks = SOUNDTRACK, can
   let available = tracks.filter((entry) => trackAvailability(entry) === "Playable");
   let track = available[0];
   let snapshot;
+  let current;
+  let queued;
+  let pending;
+  let preload;
   let context;
-  let source;
-  let sourceGain;
-  let startedAt = 0;
   let position = 0;
   let wantsPlay = false;
-  let repeat = false;
+  let repeat = "off";
+  let infinite = false;
   let shuffle = false;
-  let loading = false;
   let error = false;
   let terminated = false;
-  let request = 0;
   let manualStart = 0;
   let history = [];
-  let prospective = null;
-  let loadController;
+  let played = new Set();
+  let prospective;
+  const danger = createDangerSoundtrack({ mixer, enableAudio, onChange: publish });
+  const dangerTrack = tracks.find((entry) => entry.id === "tritonefinity");
+
+  function score(entry = track) {
+    return infinite && entry?.infiniteSource ? entry.infiniteSource : entry?.source;
+  }
 
   function duration() {
-    return buffers.get(track?.id)?.duration ?? track?.duration ?? 0;
+    const key = track?.playbackType === "recording" ? track : score();
+    return current?.buffer.duration ?? buffers.get(key)?.duration ?? score()?.duration ?? track?.duration ?? 0;
   }
 
-  function currentTime() {
-    return source ? Math.min(duration(), context.currentTime - startedAt) : position;
-  }
-
-  function interruption() {
-    return [...interruptions.values()].reduce((top, mode) => INTERRUPTION[mode] > (INTERRUPTION[top] ?? 0) ? mode : top, null);
+  function mode() {
+    return [...interruptions.values()].reduce((top, next) => INTERRUPTION[next] > (INTERRUPTION[top] ?? 0) ? next : top, null);
   }
 
   function publish() {
-    const mode = interruption() ?? (terminated ? "STOP" : null);
+    const interruption = mode();
+    const override = danger.snapshot();
+    const statusMode = interruption ?? (terminated && !override.active ? "STOP" : null);
     snapshot = {
-      track, position: currentTime(), duration: duration(), playing: Boolean(source), wantsPlay,
-      repeat, shuffle, loading, error, mode,
-      blocked: interruptions.has("phase") || INTERRUPTION[interruption()] >= INTERRUPTION.STOP,
-      status: statuses[mode], manualStart,
+      track, position: current ? offsetOf(current) : position, duration: duration(), playing: Boolean(current), wantsPlay,
+      repeat, infinite: Boolean(infinite && track?.infiniteSource), shuffle, loading: Boolean(pending), error,
+      mode: statusMode,
+      blocked: interruptions.has("phase") || INTERRUPTION[interruption] >= INTERRUPTION.STOP,
+      status: statuses[statusMode], manualStart,
     };
+    if (override.active) {
+      snapshot = {
+        ...snapshot, track: dangerTrack, initiator: "Instance 0", position: override.position,
+        infinite: true, playing: override.playing, blocked: true, wantsPlay: true, error: override.error,
+      };
+    }
     for (const listener of listeners) listener();
   }
 
-  function halt() {
-    request += 1;
-    loadController?.abort();
-    loadController = undefined;
-    loading = false;
-    if (!source) return;
-    position = currentTime();
-    source.onended = null;
-    source.stop();
-    source.disconnect();
-    sourceGain.disconnect();
-    source = undefined;
-    sourceGain = undefined;
+  function offsetOf(voice) {
+    const elapsed = voice.offset + Math.max(0, context.currentTime - voice.start);
+    if (!voice.node.loop || elapsed < voice.buffer.duration) return Math.min(voice.buffer.duration, elapsed);
+    return voice.node.loopStart + (elapsed - voice.node.loopStart) % (voice.buffer.duration - voice.node.loopStart);
   }
 
-  function navigate(direction) {
-    if (!available.length) return;
-    let next;
-    history = history.filter((entry) => available.includes(entry));
-    if (shuffle && direction < 0 && history.length) next = history.pop();
-    else if (shuffle && direction > 0 && available.length > 1) {
-      const alternatives = available.filter((entry) => entry !== track);
-      next = alternatives[Math.floor(Math.random() * alternatives.length)];
-      history.push(track);
-    } else {
-      const index = available.indexOf(track);
-      next = available[(index + direction + available.length) % available.length];
+  function disconnect(voice, stop = false) {
+    if (!voice) return;
+    voice.node.onended = null;
+    if (stop) voice.node.stop();
+    voice.node.disconnect();
+    voice.gain.disconnect();
+  }
+
+  function clearQueue() {
+    preload?.abort();
+    preload = undefined;
+    disconnect(queued, true);
+    queued = undefined;
+  }
+
+  function promote() {
+    if (!queued || context.currentTime < queued.start) return false;
+    disconnect(current);
+    history.push(track);
+    current = queued;
+    queued = undefined;
+    track = current.entry;
+    if (played.has(track)) played.clear();
+    played.add(track);
+    return true;
+  }
+
+  function halt() {
+    pending?.abort();
+    pending = undefined;
+    promote();
+    clearQueue();
+    if (!current) return;
+    position = offsetOf(current);
+    disconnect(current, true);
+    current = undefined;
+  }
+
+  function nextTrack(wrap) {
+    if (!shuffle) {
+      const next = available.indexOf(track) + 1;
+      return available[next] ?? (wrap ? available[0] : undefined);
     }
-    select(next, wantsPlay);
+    let choices = available.filter((entry) => !played.has(entry) && entry !== track);
+    if (!choices.length && wrap) choices = available.length === 1 ? available : available.filter((entry) => entry !== track);
+    return choices[Math.floor(Math.random() * choices.length)];
+  }
+
+  async function prepare(entry, arrangement, signal) {
+    const key = entry.playbackType === "procedural" ? arrangement : entry;
+    if (buffers.has(key)) return buffers.get(key);
+    let buffer;
+    if (entry.playbackType === "procedural") buffer = renderScore(context, arrangement);
+    else {
+      const response = await fetch(entry.source, { signal });
+      if (!response.ok) throw new Error("Recording unavailable");
+      buffer = await context.decodeAudioData(await response.arrayBuffer());
+    }
+    if (!signal.aborted) buffers.set(key, buffer);
+    return buffer;
+  }
+
+  function schedule(entry, buffer, when, offset, loop, loopStart = 0) {
+    const node = context.createBufferSource();
+    node.buffer = buffer;
+    node.loop = loop;
+    node.loopStart = loopStart;
+    node.loopEnd = buffer.duration;
+    const gain = context.createGain();
+    // Only manual starts and resumes need a fade. Scheduled track changes use
+    // the exact previous end time and the new recording's own envelope.
+    if (offset || when <= context.currentTime) {
+      gain.gain.setValueAtTime(0, when);
+      gain.gain.linearRampToValueAtTime(1, when + 0.025);
+    }
+    node.connect(gain);
+    gain.connect(mixer.bus(context, "music"));
+    const voice = { node, gain, entry, buffer, start: when, offset };
+    node.onended = () => {
+      if (current !== voice) return;
+      if (promote()) {
+        publish();
+        void queueNext();
+        return;
+      }
+      disconnect(voice);
+      current = undefined;
+      position = 0;
+      const following = preload ? undefined : nextTrack(repeat === "all");
+      if (following) advance(following);
+      else if (!preload) {
+        wantsPlay = false;
+        played.clear();
+        publish();
+      }
+    };
+    node.start(when, offset);
+    return voice;
+  }
+
+  function advance(entry) {
+    history.push(track);
+    if (played.has(entry)) played.clear();
+    select(entry, true, false);
+  }
+
+  async function queueNext() {
+    if (!current || current.node.loop || queued || preload) return;
+    const next = nextTrack(repeat === "all");
+    if (!next) return;
+    const controller = new AbortController();
+    preload = controller;
+    const from = current;
+    try {
+      const buffer = await prepare(next, next.source, controller.signal);
+      if (controller.signal.aborted) return;
+      const when = from.start + from.buffer.duration - from.offset;
+      if (current === from && context.currentTime < when) queued = schedule(next, buffer, when, 0, false);
+      else if (!current && wantsPlay) {
+        preload = undefined;
+        advance(next);
+      }
+    } catch {
+      if (!controller.signal.aborted && !current) {
+        wantsPlay = false;
+        error = true;
+        publish();
+      }
+    } finally {
+      if (preload === controller) preload = undefined;
+    }
   }
 
   async function start() {
-    if (!wantsPlay || !track || source || loading || INTERRUPTION[interruption()] >= INTERRUPTION.PAUSE) return;
-    const attempt = ++request;
-    const selected = track;
-    loading = true;
+    if (danger.snapshot().active || !wantsPlay || !track || current || pending || preload || INTERRUPTION[mode()] >= INTERRUPTION.PAUSE) return;
+    const controller = new AbortController();
+    pending = controller;
     publish();
     try {
       const activeContext = await (prospective ?? enableAudio());
-      if (attempt !== request) return;
+      if (controller.signal.aborted) return;
       if (!activeContext || activeContext.state !== "running") throw new Error("Audio unavailable");
       context = activeContext;
-      let buffer = buffers.get(track.id);
-      if (!buffer) {
-        if (track.playbackType === "procedural") {
-          buffer = renderScore(context, track.source);
-        } else {
-          loadController = new AbortController();
-          const response = await fetch(track.source, { signal: loadController.signal });
-          if (!response.ok) throw new Error("Recording unavailable");
-          buffer = await context.decodeAudioData(await response.arrayBuffer());
-        }
-        if (attempt !== request) return;
-        buffers.set(selected.id, buffer);
-      }
-      position = position >= buffer.duration ? 0 : position;
-      const node = context.createBufferSource();
-      node.buffer = buffer;
-      const fade = context.createGain();
-      fade.gain.setValueAtTime(0, context.currentTime);
-      fade.gain.linearRampToValueAtTime(1, context.currentTime + 0.025);
-      node.connect(fade);
-      fade.connect(mixer.bus(context, "music"));
-      node.onended = () => {
-        if (source !== node) return;
-        node.disconnect();
-        fade.disconnect();
-        source = undefined;
-        sourceGain = undefined;
-        position = 0;
-        if (repeat) void start();
-        else navigate(1);
-      };
-      node.start(0, position);
-      source = node;
-      sourceGain = fade;
-      startedAt = context.currentTime - position;
+      const arrangement = score();
+      const buffer = await prepare(track, arrangement, controller.signal);
+      if (controller.signal.aborted) return;
+      const loopStart = arrangement?.loopStart === undefined ? 0 :
+        Math.round(arrangement.loopStart * buffer.sampleRate) / buffer.sampleRate;
+      position = position >= buffer.duration ? (loopStart || 0) : position;
+      current = schedule(track, buffer, context.currentTime, position, repeat === "one" || infinite, loopStart);
+      played.add(track);
       error = false;
+      void queueNext();
     } catch {
-      if (attempt !== request) return;
+      if (controller.signal.aborted) return;
       wantsPlay = false;
       error = true;
     } finally {
-      if (attempt === request) {
-        loadController = undefined;
-        loading = false;
+      if (pending === controller) {
+        pending = undefined;
         publish();
       }
     }
   }
 
   function sync() {
-    const mode = interruption();
-    mixer.duck(mode === "DUCK");
-    if (INTERRUPTION[mode] >= INTERRUPTION.PAUSE) halt();
+    const interruption = mode();
+    mixer.duck(interruption === "DUCK");
+    danger.setPaused(INTERRUPTION[interruption] >= INTERRUPTION.PAUSE);
+    if (INTERRUPTION[interruption] >= INTERRUPTION.PAUSE) halt();
     else void start();
     publish();
   }
 
-  function select(entry, play) {
+  function select(entry, play, resetTraversal = true) {
     if (!available.includes(entry)) return;
     halt();
+    if (entry !== track) infinite = false;
     track = entry;
     position = 0;
     error = false;
     wantsPlay = play;
+    if (resetTraversal) played.clear();
     sync();
   }
 
@@ -177,7 +273,13 @@ export function createMusicPlayer({ mixer, enableAudio, tracks = SOUNDTRACK, can
     wantsPlay = false;
     halt();
     position = 0;
-    terminated = true;
+    played.clear();
+  }
+
+  function requeue() {
+    promote();
+    clearQueue();
+    void queueNext();
   }
 
   publish();
@@ -187,17 +289,31 @@ export function createMusicPlayer({ mixer, enableAudio, tracks = SOUNDTRACK, can
       return () => listeners.delete(listener);
     },
     getSnapshot: () => snapshot,
-    tick() { if (source) publish(); },
-    setLibrary(session) {
-      available = tracks.filter((entry) => trackAvailability(entry, session) === "Playable");
-      if (!available.includes(track)) select(available[0], false);
-      if (!available.length) {
-        halt();
-        track = undefined;
-        position = 0;
+    tick() {
+      if (promote()) void queueNext();
+      if (current || danger.snapshot().active) publish();
+    },
+    setDangerTempo(bpm) {
+      if (!dangerTrack || interruptions.has("phase")) return;
+      if (bpm !== null && !danger.snapshot().active) {
         wantsPlay = false;
-        publish();
+        terminated = false;
+        halt();
       }
+      danger.setTempo(bpm);
+    },
+    setLibrary(session) {
+      const next = tracks.filter((entry) => trackAvailability(entry, session) === "Playable");
+      if (next.length === available.length && next.every((entry, index) => entry === available[index])) return;
+      available = next;
+      if (available.includes(track)) requeue();
+      else if (available.length) select(available[0], false);
+      else {
+        stop();
+        track = undefined;
+        infinite = false;
+      }
+      publish();
     },
     play(entry = track) {
       if (!entry || !available.includes(entry) || snapshot.blocked) return;
@@ -212,22 +328,76 @@ export function createMusicPlayer({ mixer, enableAudio, tracks = SOUNDTRACK, can
       }
     },
     pause() {
+      if (danger.snapshot().active) return;
       wantsPlay = false;
       halt();
       publish();
     },
+    stop() {
+      if (danger.snapshot().active) return;
+      stop();
+      terminated = false;
+      publish();
+    },
     seek(seconds) {
+      if (danger.snapshot().active) return;
       halt();
       position = Math.max(0, Math.min(duration(), seconds));
       sync();
     },
-    navigate,
-    toggleRepeat() { repeat = !repeat; publish(); },
-    toggleShuffle() { shuffle = !shuffle; history = []; publish(); },
-    interrupt(key, mode) {
-      interruptions.set(key, mode);
-      if (mode === "STOP") stop();
-      if (mode === "SILENCE") {
+    navigate(direction) {
+      if (danger.snapshot().active) return;
+      promote();
+      if (!available.length) return;
+      history = history.filter((entry) => available.includes(entry));
+      const index = available.indexOf(track);
+      const next = shuffle
+        ? (direction < 0 ? history.pop() : nextTrack(true))
+        : available[(index + direction + available.length) % available.length];
+      if (next) {
+        if (shuffle && direction > 0) history.push(track);
+        select(next, wantsPlay);
+      }
+      publish();
+    },
+    setRepeat(value) {
+      if (!["off", "all", "one"].includes(value) || repeat === value) return;
+      const loopChanged = !infinite && (repeat === "one" || value === "one");
+      if (loopChanged) halt();
+      repeat = value;
+      if (!loopChanged) requeue();
+      sync();
+    },
+    setInfinite(value) {
+      promote();
+      if (!track?.infiniteSource || infinite === value || snapshot.blocked) return;
+      halt();
+      infinite = value;
+      const peakStart = track.infiniteSource.loopStart;
+      if (!value && position >= peakStart) {
+        const finalBar = 240 / track.bpm.at(-1);
+        position = peakStart - finalBar + (position - peakStart) % finalBar;
+      } else if (value && position >= peakStart) {
+        position = peakStart;
+      }
+      sync();
+    },
+    toggleShuffle() {
+      promote();
+      shuffle = !shuffle;
+      history = [];
+      played = new Set(track ? [track] : []);
+      requeue();
+      publish();
+    },
+    interrupt(key, interruption) {
+      interruptions.set(key, interruption);
+      if (key === "phase" || interruption === "SILENCE") danger.cancel();
+      if (interruption === "STOP" && !danger.snapshot().active) {
+        stop();
+        terminated = true;
+      }
+      if (interruption === "SILENCE") {
         wantsPlay = false;
         cancelAudio();
       }
@@ -238,11 +408,15 @@ export function createMusicPlayer({ mixer, enableAudio, tracks = SOUNDTRACK, can
     },
     requiresPlay() {
       wantsPlay = false;
-      sync();
+      halt();
+      publish();
     },
     dispose() {
+      danger.dispose();
       stop();
       terminated = false;
+      repeat = "off";
+      infinite = false;
       interruptions.clear();
       buffers.clear();
       mixer.duck(false);
