@@ -198,3 +198,25 @@ test("controlled samples can replay without live authority and cancel when an ac
   assert.ok(voices.every((voice) => voice.disconnected));
   assert.equal(playCosmicCue(player, context, "MAJOR_NINTH", "renderer-corrupted-call"), false);
 });
+
+test("scripted Chapter V cues deduplicate by event and yield to genuine warnings", () => {
+  const { context, voices } = fakeAudio();
+  const player = createCosmicAudioPlayer();
+  player.setMode(AUDIO_CONTEXT.GAMEPLAY);
+  let interruptions = 0;
+  const accepted = () => { interruptions += 1; return () => { interruptions -= 1; }; };
+  assert.equal(playCosmicCue(player, context, "SIX_NINE", "assessment-comfort"), true);
+  assert.equal(playCosmicCue(player, context, "SIX_NINE", "instance-room-open", accepted, true), true);
+  assert.equal(playCosmicCue(player, context, "SIX_NINE", "instance-room-open", accepted, true), false);
+  assert.equal(playCosmicCue(player, context, "MINOR_NINTH", "instance-recovery", accepted, true), true);
+  assert.equal(interruptions, 2);
+  const queued = [...voices];
+  assert.equal(playCosmicCue(player, context, "TRITONE_QUIET", "genuine-warning", accepted), true);
+  assert.ok(queued.every((voice) => voice.disconnected));
+  assert.equal(interruptions, 1);
+  player.setMode(AUDIO_CONTEXT.CINEMATIC);
+  assert.equal(interruptions, 0);
+  assert.equal(playCosmicCue(player, context, "MINOR_NINTH", "instance-recovery"), false);
+  assert.equal(playCosmicCue(player, context, "NORMAL_CONNECTION", "instance-zero-conclusion"), true);
+  assert.equal(playCosmicCue(player, context, "NORMAL_CONNECTION", "instance-zero-conclusion"), false);
+});

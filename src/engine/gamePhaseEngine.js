@@ -1,3 +1,4 @@
+import { CHAPTER_V_CONCLUSION, reduceChapterV } from "./chapterVEngine.js";
 import { applyRendererFrame, canRestoreRenderer, DIAGNOSTIC_SAMPLES, FAILSAFE_SCENES } from "./rendererEngine.js";
 import { RENDERER_INTEGRITY } from "./communicationEngine.js";
 import { AUDIO_CONTEXT, COSMIC_HARMONICS } from "./cosmicHarmonicRegistry.js";
@@ -7,7 +8,7 @@ import { CLASSIFIED_DOCUMENTS, SEALED_DOCUMENT } from "./archiveEngine.js";
 import { COSMIC_ACTIONS, COSMIC_STATES, getCosmicState } from "./cosmicEngine.js";
 import { COSMIC_EVENTS, createCosmicSession, reduceCosmicSession } from "./cosmicEventEngine.js";
 import { DEATH_GATE_TRIGGERS, ENDINGS, selectEnding, SUMMONING_CHOICES } from "./consequenceEngine.js";
-import { getMissionChapters } from "./missionEngine.js";
+import { getMissionChapters, isChapterVReady } from "./missionEngine.js";
 import { DOCUMENTS } from "./storyEngine.js";
 import { parseTerminalCommand } from "./terminalEngine.js";
 
@@ -18,6 +19,7 @@ export const GAME_PHASES = {
   NULL_ZONE: "NULL_ZONE",
   DREAD: "DREAD",
   FAILSAFE: "FAILSAFE",
+  CHAPTER_V_CONCLUSION: "CHAPTER_V_CONCLUSION",
   COSMIC_SILENCE: "COSMIC_SILENCE",
   COSMIC_VENGEANCE: "COSMIC_VENGEANCE",
   SUMMONING: "SUMMONING",
@@ -92,6 +94,8 @@ export function getRunAudioContext(run) {
     case PHASE.NULL_ZONE:
       return run.session.nullZone.stage === NZ_STAGE.CONNECTED || run.session.nullZone.stage === NZ_STAGE.MESSAGE
         ? AUDIO_CONTEXT.MANIFESTATION : AUDIO_CONTEXT.SILENT;
+    case PHASE.CHAPTER_V_CONCLUSION:
+      return CHAPTER_V_CONCLUSION[run.scene].communication ? AUDIO_CONTEXT.CINEMATIC : AUDIO_CONTEXT.SILENT;
     case PHASE.DEEP_BLACK_PRELUDE:
       return AUDIO_CONTEXT.PRELUDE;
     default:
@@ -106,6 +110,7 @@ export function getFailsafeFrame(run) {
 export function getSceneDuration(run) {
   switch (run.phase) {
     case PHASE.FAILSAFE: return getFailsafeFrame(run).duration;
+    case PHASE.CHAPTER_V_CONCLUSION: return CHAPTER_V_CONCLUSION[run.scene].duration;
     case PHASE.DREAD: return DREAD_SCENES[run.dreadScene][run.scene].duration;
     case PHASE.COSMIC_SILENCE: return 5000;
     case PHASE.COSMIC_VENGEANCE: return 6000;
@@ -154,6 +159,23 @@ export function reduceGamePhase(run, action) {
       }
       return { ...run, session };
     }
+    case "chapter-v": {
+      if (run.phase !== PHASE.PLAYING || run.session.renderer.active || run.session.authorizationSequence ||
+          run.session.interventionDeadline !== null) return run;
+      const { session } = run;
+      if (action.action.type === "begin") {
+        return session.story.chapter === 4 && isChapterVReady(session)
+          ? { ...run, session: { ...session, story: { ...session.story, chapter: 5 } } } : run;
+      }
+      if (session.story.chapter !== 5) return run;
+      const chapterV = reduceChapterV(session.chapterV, action.action, session.behavior);
+      if (chapterV === session.chapterV) return run;
+      const next = { ...run, session: { ...session, chapterV } };
+      return chapterV.relationship.decision ? { ...next, phase: PHASE.CHAPTER_V_CONCLUSION, scene: 0 } : next;
+    }
+    case "return-from-chapter-v":
+      return run.phase === PHASE.CHAPTER_V_CONCLUSION && run.session.chapterV.complete
+        ? { ...run, phase: PHASE.PLAYING, scene: 0 } : run;
     case "null-zone": {
       if (run.phase !== PHASE.NULL_ZONE) return run;
       const nullZone = reduceNullZone(run.session.nullZone, action.action);
@@ -225,6 +247,13 @@ function advanceScene(run) {
         return withRenderer(next, applyRendererFrame(run.session.renderer, getFailsafeFrame(next)));
       }
       return exitFailsafe(run, run.failsafeScene === "anomaly" ? { investigated: true } : { restored: true });
+    }
+    case PHASE.CHAPTER_V_CONCLUSION: {
+      if (run.scene >= CHAPTER_V_CONCLUSION.length - 1) return run;
+      const scene = run.scene + 1;
+      return scene === CHAPTER_V_CONCLUSION.length - 1
+        ? { ...run, scene, session: { ...run.session, chapterV: { ...run.session.chapterV, complete: true } } }
+        : { ...run, scene };
     }
     case PHASE.DREAD:
       return run.scene + 1 < DREAD_SCENES[run.dreadScene].length

@@ -8,6 +8,9 @@ export const RENDERER_INTEGRITY = Object.freeze({
 export const INTENTION_HARMONICS = Object.freeze({
   affection: "MAJOR_NINTH",
   comfort: "SIX_NINE",
+  empathy: "MINOR_NINTH",
+  understanding: "MINOR_ELEVENTH",
+  firmCorrection: "THIRTEEN_FLAT_NINE",
   suspicion: "MINOR_MAJOR_NINTH",
   frustration: "DOMINANT_SHARP_FIVE",
   impatience: "DOMINANT_SUS_FOUR",

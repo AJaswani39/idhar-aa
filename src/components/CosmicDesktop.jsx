@@ -1,3 +1,4 @@
+import { CosmicRegistry, InstanceConversation, OriginArchives } from "./ChapterV";
 import ContextHint from "./ContextHint";
 import ConeTunes, { ConeTunesTaskbar } from "./ConeTunes";
 import AnticipationButton from "./AnticipationButton";
@@ -65,6 +66,7 @@ function CosmicDesktop({
   anticipationEnabled,
   onPostIsolationInvestigate,
   onRendererAction,
+  onChapterV, chapterBlocked,
   onDiagnosticPlay,
   onDiagnosticAnswer,
   onDiagnosticStop,
@@ -89,6 +91,11 @@ function CosmicDesktop({
   const availableApplications = [
     ...applications,
     ...(story.chapter >= 3 ? [terminalApplication] : []),
+    ...(story.chapter >= 5 ? [
+      { id: "registry", name: "Cosmic Network Registry", icon: "◇" },
+      { id: "instance", name: "Instance 0 Communications", icon: "⌁" },
+    ] : []),
+    ...(activeApp === "origins" ? [{ id: "origins", name: "Origin Archives", icon: "▤", hidden: true }] : []),
     ...(session.renderer.investigated ? [{ id: "diagnostics", name: "Communication Diagnostics", icon: "⌁" }] : []),
   ];
   const nullZoneDiscovered = triggeredEvents.includes(COSMIC_EVENTS.NULL_ZONE_DISCOVERED);
@@ -116,6 +123,7 @@ function CosmicDesktop({
   }
 
   function openApplication(id) {
+    if (id === "origins") onChapterV({ type: "access-archive" });
     if (id === "diagnostics") dispatch({ type: "open-diagnostics" });
     else if (activeApp === "diagnostics") dispatch({ type: "close-diagnostics" });
     if (postIsolation && id === "network") dispatch({ type: "inspect-classification" });
@@ -245,6 +253,12 @@ function closeArchive() {
 }
   function renderApplication() {
     switch (activeApp) {
+      case "origins":
+        return <OriginArchives state={session.chapterV} dispatch={onChapterV} />;
+      case "registry":
+        return <CosmicRegistry state={session.chapterV} dispatch={onChapterV} />;
+      case "instance":
+        return <InstanceConversation session={session} dispatch={onChapterV} blocked={chapterBlocked} />;
       case "music":
         return <ConeTunes player={music} session={session} mix={mix} onVolume={onMusicVolume} />;
       case "files":
@@ -276,6 +290,9 @@ function closeArchive() {
         <p className="system-label">
             ConeOS / Documents
         </p>
+
+        {story.chapter >= 5 && <button className="file-item" disabled={chapterBlocked}
+          onClick={() => openApplication("origins")}>Origin Archives</button>}
 
         {DOCUMENTS.map((document) => (
             <button
@@ -435,7 +452,8 @@ function closeArchive() {
           onPlay={onDiagnosticPlay} onStop={onDiagnosticStop} onAnswer={onDiagnosticAnswer}
           blocked={session.authorizationSequence !== null || session.interventionDeadline !== null} />;
       case "mission":
-        return <MissionControl session={session} onRestore={restoreWorkstation} />;
+        return <MissionControl session={session} onRestore={restoreWorkstation}
+          onChapterV={() => onChapterV({ type: "begin" })} onOpenChapterApp={openApplication} chapterBlocked={chapterBlocked} />;
     case "terminal":
       return (
         <ConeTerminal
@@ -471,7 +489,7 @@ function closeArchive() {
         </div>
 
         <div className="desktop-icons">
-          {availableApplications.map((app) => (
+          {availableApplications.filter((app) => !app.hidden).map((app) => (
             <button
               key={app.id}
               className="desktop-icon"

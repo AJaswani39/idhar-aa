@@ -14,7 +14,7 @@ function ReportHeading({ children }) {
 
 export function EndingScreen({ endingId, snapshot, onNewGame, onTitle, onCollection }) {
   const ending = ENDINGS[endingId];
-  const chapterNumber = ["I", "II", "III", "IV"][snapshot.chapter - 1] ?? snapshot.chapter;
+  const chapterNumber = ["I", "II", "III", "IV", "V"][snapshot.chapter - 1] ?? snapshot.chapter;
   const stats = [
     ["Operator status", ending.status],
     ["Workstation access", "Revoked"],

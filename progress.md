@@ -38,3 +38,15 @@ Original prompt: Implement IDHAR AA v0.2.4 — Cosmic Audio Interference.
   makeup gain and a soft limiter. The finite render is 9.5 dB louder by RMS.
 - Adaptive gain now ramps over a measure at tempo changes and fades during
   reconciliation. Arrangement, tempo thresholds and silence routing are unchanged.
+
+## v0.3.0 Instance 0
+
+- Mission Control opens Chapter V after both existing assessments. The same
+  session continues with completed objectives, behavior and displeasure intact.
+- Added the Origin Archives, the fictional Cosmic Network Registry and five
+  scripted exchanges. Relationship commitments live in Chapter V state.
+- The conclusion suspends music and plays one connection chime on the cinematic
+  bus. Chapter V completion remains visible after returning to ConeOS.
+- Chromium exercised the complete cooperative route from boot. The tests cover
+  duplicate actions, readiness, relationship choices, the cinematic audio mode
+  and Death Gate precedence.

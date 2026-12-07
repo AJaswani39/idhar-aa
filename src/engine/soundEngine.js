@@ -128,11 +128,11 @@ export function createCosmicAudioPlayer({ preview = false, mixer } = {}) {
         cancel();
       } else if (!preview) {
         if (!entry.contexts.includes(mode) || entry.source !== options.source) return false;
-        const key = entry.repetition === "once-per-run" ? `${mode}:${id}` : options.event;
+        const key = !options.dialogue && entry.repetition === "once-per-run" ? `${mode}:${id}` : options.event;
         if (key && emitted.has(key)) return false;
         if (key) emitted.add(key);
         if (muted && (!mixer || !options.onAccepted)) return false;
-        if (mode === AUDIO_CONTEXT.GAMEPLAY && entry.priority < 3 && entry.cooldown && context.currentTime < nextHarmonic) return false;
+        if (mode === AUDIO_CONTEXT.GAMEPLAY && entry.priority < 3 && !options.dialogue && entry.cooldown && context.currentTime < nextHarmonic) return false;
         if ([...active].some((sound) => sound.priority > entry.priority)) return false;
         if ([...active].some((sound) => sound.priority < entry.priority)) cancel();
       } else {
@@ -149,7 +149,7 @@ export function createCosmicAudioPlayer({ preview = false, mixer } = {}) {
       }
 
       const output = mixer
-        ? mixer.bus(context, mode === AUDIO_CONTEXT.PRELUDE ? "cinematic" :
+        ? mixer.bus(context, [AUDIO_CONTEXT.PRELUDE, AUDIO_CONTEXT.CINEMATIC].includes(mode) ? "cinematic" :
           entry.source === COSMIC_SOURCE ? "cosmic" : "system")
         : bus;
       const tunable = mode !== AUDIO_CONTEXT.PRELUDE;
@@ -193,9 +193,9 @@ export function createCosmicAudioPlayer({ preview = false, mixer } = {}) {
   };
 }
 
-export function playCosmicCue(player, context, id, event = id, onAccepted) {
+export function playCosmicCue(player, context, id, event = id, onAccepted, dialogue = false) {
   return player.play(context, id, {
-    event, onAccepted,
+    event, onAccepted, dialogue,
     source: COSMIC_HARMONICS[id]?.source ?? COSMIC_SOURCE,
   });
 }

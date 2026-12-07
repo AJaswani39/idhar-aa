@@ -1,3 +1,5 @@
+import { ChapterVConclusion } from "./components/ChapterV";
+import { CHAPTER_V_CONCLUSION, CHAPTER_V_QUESTIONS, INSTANCE_ZERO_GREETING } from "./engine/chapterVEngine";
 import OperatorOrientation from "./components/OperatorOrientation";
 import ContextHint from "./components/ContextHint";
 import { readOrientation, saveOrientation } from "./engine/tutorialEngine";
@@ -44,6 +46,8 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
   const dispatch = useCallback((action) => advance({ type: "session", action }), []);
   const booting = phase === GAME_PHASES.BOOTING;
   const desktopReady = phase === GAME_PHASES.PLAYING;
+  const conclusion = phase === GAME_PHASES.CHAPTER_V_CONCLUSION;
+  const conclusionCommunication = conclusion ? CHAPTER_V_CONCLUSION[scene].communication : undefined;
   const failsafeActive = phase === GAME_PHASES.FAILSAFE;
   const failsafeFrame = failsafeActive ? getFailsafeFrame(run) : null;
   const dreadActive = phase === GAME_PHASES.DREAD;
@@ -65,14 +69,14 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
   const focusBeforeDread = useRef(null);
   const dreadOverlay = useRef(null);
   const majorEvent = session.authorizationSequence !== null || session.interventionDeadline !== null;
-  const uiSuspended = isolated || dreadActive || failsafeActive;
+  const uiSuspended = isolated || dreadActive || failsafeActive || conclusion;
   const communicationId = desktopReady && !session.renderer.active && interventionDeadline === null && session.authorizationSequence === null
     ? behavior.messages[0]
     : undefined;
 
   useCosmicNarrative({ session, dispatch, cosmicSilence: pastDeathGate || uiSuspended, communicationId });
 
-  const playCue = useCallback((signature, event) => {
+  const playCue = useCallback((signature, event, dialogue = false) => {
     const key = event ?? signature;
     const onAccepted = audioMode === AUDIO_CONTEXT.GAMEPLAY && desktopReady ? (entry) => {
       const interruption = harmonicInterruption(entry);
@@ -82,7 +86,7 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
       music.interrupt(sounding, "PAUSE");
       return () => music.release(sounding);
     } : undefined;
-    return playCosmicCue(audioPlayer, audioContextRef.current, signature, event, onAccepted);
+    return playCosmicCue(audioPlayer, audioContextRef.current, signature, event, onAccepted, dialogue);
   }, [audioContextRef, audioPlayer, audioMode, desktopReady, music]);
 
   useLayoutEffect(() => () => {
@@ -153,11 +157,21 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
   const failsafeHarmonic = failsafeCue?.harmonic;
   const failsafeEvent = failsafeCue?.eventId;
   const gameplayCue = desktopReady ? selectGameplayCue(session, communicationId) : null;
-  const cueId = gameplayCue?.id;
-  const cueEvent = gameplayCue?.event;
+  const { conversationStarted, pendingQuestion, answered, relationship } = session.chapterV;
+  const chapterCall = desktopReady && conversationStarted && !relationship.decision
+    ? pendingQuestion ? CHAPTER_V_QUESTIONS.find(({ id }) => id === pendingQuestion)?.response
+      : answered.length === 0 ? INSTANCE_ZERO_GREETING : null
+    : null;
+  const dialogue = chapterCall && !communicationId && (!gameplayCue || gameplayCue.event === "post-isolation-assessment");
+  const cueId = dialogue ? chapterCall.harmonic : gameplayCue?.id;
+  const cueEvent = dialogue ? chapterCall.eventId : gameplayCue?.event;
+  const conclusionCue = conclusionCommunication?.harmonic;
+  const conclusionEvent = conclusionCommunication?.eventId;
 
   useEffect(() => {
-    if (audioMode === AUDIO_CONTEXT.FAILSAFE && failsafeHarmonic) {
+    if (audioMode === AUDIO_CONTEXT.CINEMATIC && conclusionCue) {
+      playCue(conclusionCue, conclusionEvent);
+    } else if (audioMode === AUDIO_CONTEXT.FAILSAFE && failsafeHarmonic) {
       playCue(failsafeHarmonic, failsafeEvent);
     } else if (audioMode === AUDIO_CONTEXT.PRELUDE) {
       playCue("VOID_PRELUDE");
@@ -176,8 +190,8 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
       playedChimeCount.current += 1;
       playCue("NORMAL_CONNECTION", `connection-${playedChimeCount.current}`);
     }
-    if (cueId) playCue(cueId, cueEvent);
-  }, [audioMode, chimeCount, cueEvent, cueId, failsafeEvent, failsafeHarmonic, playCue, zoneStage]);
+    if (cueId) playCue(cueId, cueEvent, Boolean(dialogue));
+  }, [audioMode, chimeCount, conclusionCue, conclusionEvent, cueEvent, cueId, dialogue, failsafeEvent, failsafeHarmonic, playCue, zoneStage]);
 
   useEffect(() => {
     if (!booting) return;
@@ -291,7 +305,7 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
         )}
         <label><input type="checkbox" checked={preferences.hints} onChange={(event) => onHintsChange(event.target.checked)} /> Contextual hints</label>
         {audioControls}
-        <small>Development Build 0.2.6</small>
+        <small>Development Build 0.3.0</small>
       </main>
     );
   }
@@ -312,7 +326,7 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
     return <CosmicConsequence run={run} onChoose={(choice) => advance({ type: "summon", choice })} />;
   }
 
-  if (desktopReady || isolated || dreadActive || failsafeActive) {
+  if (desktopReady || isolated || dreadActive || failsafeActive || conclusion) {
     const frame = dreadActive ? DREAD_SCENES[dreadScene][scene] : null;
     return (
       <>
@@ -330,6 +344,8 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
             anticipationEnabled={desktopReady && !majorEvent}
             onPostIsolationInvestigate={investigateAfterIsolation}
             onRendererAction={onRendererAction}
+            onChapterV={(action) => advance({ type: "chapter-v", action })}
+            chapterBlocked={majorEvent || session.renderer.active}
             onDiagnosticPlay={playDiagnostic}
             onDiagnosticAnswer={answerDiagnostic}
             onDiagnosticStop={audioPlayer.cancel}
@@ -341,6 +357,8 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
             displeasure={displeasure}
           />
         </div>
+        {conclusion && <ChapterVConclusion scene={scene} audioControls={audioControls}
+          onReturn={() => advance({ type: "return-from-chapter-v" })} />}
         {failsafeFrame && (
           <FailsafeScene frame={failsafeFrame} sceneType={failsafeScene}
             focusRef={dreadOverlay} onAcknowledge={() => onRendererAction("acknowledge-live-warning")} />

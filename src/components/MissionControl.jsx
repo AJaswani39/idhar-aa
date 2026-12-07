@@ -1,9 +1,9 @@
 import { NZ_STAGE } from "../engine/nullZoneEngine";
-import { getCommunicationIntegrityMission, getMissionChapters, getPostIsolationAssessment, OBJECTIVE_STATUS } from "../engine/missionEngine";
+import { getCommunicationIntegrityMission, getMissionChapters, getPostIsolationAssessment, isChapterVReady, OBJECTIVE_STATUS } from "../engine/missionEngine";
 import { createCommunication } from "../engine/communicationEngine";
 import CosmicMessage from "./CosmicMessage";
 
-const CHAPTER_NUMERALS = ["I", "II", "III", "IV"];
+const CHAPTER_NUMERALS = ["I", "II", "III", "IV", "V"];
 const ICONS = {
   [OBJECTIVE_STATUS.LOCKED]: "🔒",
   [OBJECTIVE_STATUS.AVAILABLE]: "○",
@@ -65,21 +65,35 @@ function RestorationReport() {
   );
 }
 
-export default function MissionControl({ session, onRestore, isolated = false }) {
+export default function MissionControl({ session, onRestore, onChapterV, onOpenChapterApp, chapterBlocked = false, isolated = false }) {
   const chapters = getMissionChapters(session);
   const assessment = getPostIsolationAssessment(session);
   const integrityMission = getCommunicationIntegrityMission(session);
-  const ready = assessment && assessment.completed === assessment.total &&
-    integrityMission && integrityMission.completed === integrityMission.total;
+  const ready = isChapterVReady(session);
   const current = chapters.at(-1);
   const complete = current.completed === current.total &&
     (current.number !== 4 || session.nullZone.stage === NZ_STAGE.COMPLETE);
+  const inChapterV = current.number === 5;
   const restoration = current.objectives.find(({ id }) => id === "restore");
 
   return (
     <div className="mission-control">
       <p className="system-label">{isolated ? "ISOLATION RESEARCH PROTOCOL · NZ-003" : "WORKSTATION RECOVERY PROTOCOL · CRW-001"}</p>
-      {assessment ? (
+      {inChapterV ? (
+        <>
+          <h3>CHAPTER V — INSTANCE 0</h3>
+          <p>STATUS: {session.chapterV.complete ? "COMPLETE" : "IN PROGRESS"}</p>
+          <ChapterObjectives chapter={current} />
+          <div>
+            <button className="desktop-button" disabled={chapterBlocked} onClick={() => onOpenChapterApp("origins")}>Open Origin Archives</button>
+            <button className="desktop-button" disabled={chapterBlocked} onClick={() => onOpenChapterApp("registry")}>Open Cosmic Network Registry</button>
+            <button className="desktop-button" disabled={chapterBlocked} onClick={() => onOpenChapterApp("instance")}>Open Instance 0 Communications</button>
+          </div>
+          {[assessment, integrityMission].filter(Boolean).map((mission) => <details key={mission.title} className="mission-chapter-summary">
+            <summary>{mission.title} · Complete</summary><ChapterObjectives chapter={mission} />
+          </details>)}
+        </>
+      ) : assessment ? (
         <>
           <h3>POST-ISOLATION ASSESSMENT</h3>
           <ChapterObjectives chapter={assessment} />
@@ -90,7 +104,10 @@ export default function MissionControl({ session, onRestore, isolated = false })
             </div>
           )}
           <h3>COSMIC COMMUNICATION INTEGRITY</h3>
-          {ready && <p className="archive-complete">CHAPTER V READY — INSTANCE 0</p>}
+          {ready && <>
+            <p className="archive-complete">CHAPTER V READY — INSTANCE 0</p>
+            <button className="desktop-button" disabled={chapterBlocked} onClick={onChapterV}>Begin Chapter V</button>
+          </>}
           <ChapterObjectives chapter={integrityMission} />
         </>
       ) : (
@@ -113,7 +130,7 @@ export default function MissionControl({ session, onRestore, isolated = false })
           )}
         </>
       )}
-      {chapters.slice(0, assessment ? chapters.length : -1).reverse().map((chapter) => (
+      {chapters.slice(0, assessment && !inChapterV ? chapters.length : -1).reverse().map((chapter) => (
         <details key={chapter.number} className="mission-chapter-summary">
           <summary>Chapter {CHAPTER_NUMERALS[chapter.number - 1]} — {chapter.title} · Complete</summary>
           <ChapterObjectives chapter={chapter} />

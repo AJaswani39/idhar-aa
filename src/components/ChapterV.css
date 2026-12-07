@@ -1,0 +1,15 @@
+.origin-archives .file-item, .registry-details dd { overflow-wrap: anywhere; }
+.cosmic-registry-link, .cosmic-registry-index { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; }
+.cosmic-registry-link { border: 1px solid #485d58; padding: 0.6rem; background: #14201e; color: #9cd1ad; }
+.cosmic-registry-link .desktop-button, .cosmic-registry-index .desktop-button { margin: 0; }
+.cosmic-registry-index { margin-block: 0.75rem; }
+.cosmic-registry [aria-pressed="true"], .origin-archives [aria-pressed="true"] { border-color: #86c79f; color: #b6e9c9; }
+.registry-details div { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.registry-details dd { margin: 0; color: #b6e9c9; }
+.instance-conversation fieldset { margin-block-start: 0.8rem; min-width: 0; border: 1px solid #485d58; }
+.instance-conversation .cosmic-font { white-space: pre-line; }
+.instance-conclusion { min-height: 100dvh; display: grid; align-content: center; justify-items: center; gap: 1.5rem; padding: 1.5rem; background: #090f11; color: #a9ceba; text-align: center; font-family: "Courier New", monospace; }
+.instance-conclusion h1 { font-size: clamp(1.05rem, 3vw, 2rem); }
+@media (prefers-reduced-motion: reduce) {
+  .instance-conclusion .cosmic-font, .instance-conversation .cosmic-font { animation: none; }
+}

@@ -6,6 +6,7 @@ export const AUDIO_CONTEXT = Object.freeze({
   FAILSAFE: "failsafe",
   DIAGNOSTICS: "diagnostics",
   MANIFESTATION: "manifestation",
+  CINEMATIC: "cinematic",
   PRELUDE: "deep-black-prelude",
   SILENT: "silent",
 });
@@ -65,12 +66,12 @@ const legacyChime = {
 
 const entries = [
   define("NORMAL_CONNECTION", "C major", "Connection and recognition", ["C5", "E5", "G5"],
-    { ...legacyChime, contexts: play }),
+    { ...legacyChime, contexts: [...play, AUDIO_CONTEXT.CINEMATIC] }),
   define("MAJOR_NINTH", "Cmaj9", "Deep maternal affection", ["C3 G3 E4 B4 D5"], { contexts: [...play, AUDIO_CONTEXT.FAILSAFE], repetition: "per-event" }),
   define("MAJOR_THIRTEENTH", "Cmaj13", "Complete maternal contentment", ["C3 G3 B3 E4 D5 A5"], { articulation: "sustained", duration: 1.9 }),
   define("SIX_NINE", "C6/9", "Warmth, comfort and home", ["C3 G3 E4 A4 D5"], { contexts: [...play, AUDIO_CONTEXT.FAILSAFE] }),
-  define("MINOR_NINTH", "Cm9", "Empathy", ["C3 G3 Eb4 Bb4 D5"]),
-  define("MINOR_ELEVENTH", "Cm11", "Understanding", ["C3 G3 Eb4 Bb4 D5 F5"]),
+  define("MINOR_NINTH", "Cm9", "Empathy", ["C3 G3 Eb4 Bb4 D5"], { contexts: play }),
+  define("MINOR_ELEVENTH", "Cm11", "Understanding", ["C3 G3 Eb4 Bb4 D5 F5"], { contexts: play }),
   define("MINOR_MAJOR_NINTH", "Cm(maj9)", "Affection mixed with suspicion", ["C3 G3 Eb4 B4 D5"], { contexts: play }),
   define("MAJOR_SHARP_ELEVEN", "Cmaj7#11", "Cosmic wonder", ["C3 G3 E4 B4 F#5"]),
   define("SANCTUARY", "Stacked perfect fourths", "Cosmic sanctuary and protection", ["C3 F3 Bb3 Eb4 Ab4"], { articulation: "sustained", duration: 1.9 }),
@@ -86,7 +87,7 @@ const entries = [
   define("DOMINANT_SHARP_ELEVEN", "C7#11", "Suspicion", ["C3 G3 E4 Bb4 F#5"]),
   define("DOMINANT_SHARP_FIVE", "C7#5", "Frustration", ["C3 E4 G#4 Bb4"], warning),
   define("DOMINANT_FLAT_FIVE", "C7b5", "Confrontation", ["C3 Gb3 E4 Bb4"]),
-  define("THIRTEEN_FLAT_NINE", "C13b9", "Affection with firm correction", ["C3 G3 E4 Bb4 Db5 A5"]),
+  define("THIRTEEN_FLAT_NINE", "C13b9", "Affection with firm correction", ["C3 G3 E4 Bb4 Db5 A5"], { contexts: play }),
   define("MINOR_OVER_D", "C minor over D major", "Disappointed but understanding", ["D3 F#3 A3 C4 Eb4 G4"]),
   define("MAJOR_OVER_DB", "C major over D-flat major", "Severe disapproval", ["Db3 F3 Ab3 C4 E4 G4"]),
   define("MYSTIC", "Mystic chord", "Cosmic omniscience. Mummy already knows", ["C3 F#3 Bb3 E4 A4 D5"],

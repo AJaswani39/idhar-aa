@@ -1,3 +1,4 @@
+import { ORIGIN_RECORDS, canDiscussConnection, canDecideConnection, registryInvestigated } from "./chapterVEngine.js";
 import { DIAGNOSTIC_SAMPLES } from "./rendererEngine.js";
 import { DREAD_EVENTS } from "./dreadEngine.js";
 import { ANOMALIES, canMaintainIsolation, NULL_ZONE_RECORDS, NZ_STAGE, SUBSYSTEMS } from "./nullZoneEngine.js";
@@ -97,6 +98,7 @@ export function getMissionChapters(session) {
           zone.stage === NZ_STAGE.ENDPOINT ? AVAILABLE : LOCKED,
         "Trace the connection endpoint in Diagnostics."),
     ]),
+    ...(story.chapter >= 5 ? [getChapterVChapter(session.chapterV)] : []),
   ].slice(0, story.chapter);
 }
 
@@ -133,5 +135,32 @@ export function getCommunicationIntegrityMission(session) {
       "Compare each displayed register with its harmonic evidence. Text interpretations are available.", renderer.verified),
     objective("restore-renderer", "Restore the Cosmic Font Renderer", renderer.restored ? COMPLETED : readyToRestore ? AVAILABLE : LOCKED,
       "Acknowledge the live warning and restore the renderer in Communication Diagnostics."),
+  ]);
+}
+
+export function isChapterVReady(session) {
+  const required = [getPostIsolationAssessment(session), getCommunicationIntegrityMission(session)];
+  return required.every((mission) => mission && mission.completed === mission.total);
+}
+
+function getChapterVChapter(state) {
+  return chapter(5, "Instance 0", "Recover the origin records and decide how to respond to your connection.", [
+    objective("origin-archive", "Access the Origin Archives", state.archiveAccessed ? COMPLETED : AVAILABLE,
+      "Open Origin Archives from Mission Control or File Explorer."),
+    collection("origin-records", "Recover the six origin research records", state.records.length, ORIGIN_RECORDS.length,
+      "Read each record in the Origin Archives.", state.archiveAccessed),
+    objective("instance-identity", "Establish the identity of Instance 0", state.records.includes("identity") ? COMPLETED :
+      state.archiveAccessed ? AVAILABLE : LOCKED, "Read INSTANCE_0_IDENTITY.dat in Origin Archives."),
+    objective("registry", "Investigate the Cosmic Network Registry", registryInvestigated(state) ? COMPLETED : AVAILABLE,
+      "Inspect Operator 002 and any registered instance."),
+    objective("operator-recovery", "Resolve the previous operator’s status", state.records.includes("recovery") ? COMPLETED :
+      state.archiveAccessed ? AVAILABLE : LOCKED, "Recover OPERATOR_001_RECOVERY.log."),
+    objective("personal-protocol", "Review the Personal Jaan Protocol", state.records.includes("protocol") ? COMPLETED :
+      state.archiveAccessed ? AVAILABLE : LOCKED, "Recover PERSONAL_JAAN_PROTOCOL.txt."),
+    objective("conversation", "Initiate communication with Instance 0", state.conversationStarted ? COMPLETED :
+      canDiscussConnection(state) ? AVAILABLE : LOCKED, "Open Instance 0 Communications after your investigation."),
+    objective("connection-decision", "Make a meaningful decision about the connection", state.relationship.decision ? COMPLETED :
+      canDecideConnection(state) ? AVAILABLE : state.conversationStarted ? IN_PROGRESS : LOCKED,
+      "Ask Instance 0 each available question and read the responses, then choose how to respond."),
   ]);
 }

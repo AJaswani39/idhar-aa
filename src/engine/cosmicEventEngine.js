@@ -1,3 +1,4 @@
+import { createChapterVState } from "./chapterVEngine.js";
 import { createRendererState, INCIDENT_REPORT, reduceRenderer } from "./rendererEngine.js";
 import { createDreadState, DREAD_EVENTS, FINAL_REPORT, inspectDread } from "./dreadEngine.js";
 import { createNullZoneState } from "./nullZoneEngine.js";
@@ -53,6 +54,7 @@ export function createCosmicSession() {
     dread: createDreadState(),
     renderer: createRendererState(),
     story: createStoryState(),
+    chapterV: createChapterVState(),
     nullZone: createNullZoneState(),
     classifiedOpened: [],
     archiveAccessed: false,
