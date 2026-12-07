@@ -26,6 +26,7 @@ const AWARENESS = {
   document: ["kitni baar padhoge?", "observation"],
   idle: ["betu?", "recognition"],
   diagnostics: ["main yahin hoon.", "comfort"],
+  security: ["tum mehfooz ho, betu.", "comfort"],
 };
 
 const ANOMALIES = {
@@ -96,7 +97,7 @@ export function createPresenceState() {
 
 export function presenceBlocked(run, input) {
   const { session } = run;
-  if (run.phase !== "PLAYING" || run.snapshot) return "cinematic";
+  if (run.phase !== "PLAYING" || run.snapshot || run.system?.panel) return "cinematic";
   if (run.horror.active) return "intrusion";
   if (session.displeasure >= 80 || input?.adaptive) return "pursuit";
   if (input && run.horror.reconciledAt !== null && input.now - run.horror.reconciledAt < 30000) return "recovery cooldown";
@@ -173,6 +174,7 @@ export function observePresence(run, signal, input) {
   const ready = now >= state.nextAt;
   const canPrompt = chapter >= 3 && profile.tier >= 1 && ready;
   let trigger;
+  if (canPrompt && signal === "security-check" && repeats >= 2 && input.roll < profile.chance / 2) trigger = "security";
   if (canPrompt && signal === "hover") trigger = "hover";
   if (canPrompt && signal === "app:diagnostics" && repeats >= 3) trigger = "diagnostics";
   if (canPrompt && signal.startsWith("document:") && repeats >= 3) trigger = "document";

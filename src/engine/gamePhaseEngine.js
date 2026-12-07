@@ -1,3 +1,4 @@
+import { createSystemServices, reduceSystemServices } from "./systemServices.js";
 import { createContamination, reduceContamination } from "./cosmicTime.js";
 import { advancePresence, cancelPresence, createPresenceState, observePresence, presenceBlocked } from "./presenceEngine.js";
 import { advanceIntrusion, chooseIntrusion, createHorrorState, horrorBlocked, startIntrusion, HORROR_EVENTS } from "./horrorDirector.js";
@@ -41,6 +42,7 @@ export function createRunState(startImmediately = false) {
     horror: createHorrorState(),
     presence: createPresenceState(),
     contamination: createContamination(),
+    system: createSystemServices(),
     snapshot: null,
     endingId: null,
     scene: 0,
@@ -88,6 +90,7 @@ function captureSnapshot(session, action) {
 }
 
 export function getRunAudioContext(run) {
+  if (run.system.panel) return AUDIO_CONTEXT.SILENT;
   switch (run.phase) {
     case PHASE.BOOTING:
     case PHASE.PLAYING:
@@ -131,7 +134,9 @@ export function getSceneDuration(run) {
 }
 
 export function reduceGamePhase(run, action) {
-  const next = reduceHorror(run, action);
+  const base = reduceHorror(run, action);
+  const system = reduceSystemServices(base, action);
+  const next = system === base.system ? base : { ...base, system };
   const input = action.input ?? action.horrorInput;
   const block = presenceBlocked(next, input);
   let presence = next.presence;
@@ -201,8 +206,10 @@ function reducePhase(run, action) {
     case "initialize":
       return run.phase === PHASE.TITLE ? { ...run, phase: PHASE.BOOTING } : run;
     case "boot-complete":
+      if (run.system.panel) return run;
       return run.phase === PHASE.BOOTING ? { ...run, phase: PHASE.PLAYING } : run;
     case "session": {
+      if (run.system.panel) return run;
       if (run.phase !== PHASE.BOOTING && run.phase !== PHASE.PLAYING && run.phase !== PHASE.DREAD && run.phase !== PHASE.FAILSAFE) return run;
       if (action.action.type === "anticipate" && run.phase !== PHASE.PLAYING) return run;
       const dreadScene = run.phase === PHASE.PLAYING ? getDreadScene(run.session, action.action) : null;

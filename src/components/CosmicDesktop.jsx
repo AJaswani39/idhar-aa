@@ -1,3 +1,4 @@
+import { SecurityCenter, ServiceTable } from "./SystemServices";
 import { CosmicClock, CosmicUtility } from "./CosmicUtilities";
 import { CONTAMINATION_LEVELS, COSMIC_UTILITIES } from "../engine/cosmicTime";
 import { PresenceReadout, PresenceShadow } from "./PresencePresentation";
@@ -63,7 +64,7 @@ const applications = [
 const terminalApplication = { id: "terminal", name: "ConeOS Terminal", icon: "⌨" };
 
 function CosmicDesktop({
-  session,
+  session, system, onSystem, liveServices,
   audioControls,
   onAppChange, onPresenceAction, presence, presenceMessage, contamination, contaminationLevel, utilitiesBlocked, onPower, horrorSettings, intrusion, intensity, horrorNotice, corruption, pursuitStill,
   preferences, onHintDismiss,
@@ -115,10 +116,11 @@ function CosmicDesktop({
 
   const unreadCount = getUnreadCount(story.chapter, readMail, triggeredEvents);
 
-  const [position, setPosition] = useState({
-    x: 0,
-    y: 0,
-  });
+  const [storedPosition, storePosition] = useState({ x: 0, y: 0, revision: 0 });
+  const position = storedPosition.revision === system.layoutRevision ? storedPosition : { x: 0, y: 0 };
+  function setPosition(next) {
+    storePosition({ ...next, revision: system.layoutRevision });
+  }
 
   const dragRef = useRef(null);
   const workspaceRef = useRef(null);
@@ -267,9 +269,11 @@ function closeArchive() {
   const utilityMenu = useRef(null);
 
   function renderApplication() {
+    if (activeApp === "services") return <ServiceTable session={session} system={system} live={liveServices} onSystem={onSystem} />;
+    if (activeApp === "security") return <SecurityCenter session={session} system={system} live={liveServices} onSystem={onSystem} logs={contamination.logs} />;
     if (utility) return <CosmicUtility key={activeApp} app={activeApp} state={contamination}
       level={contaminationLevel} settings={intensity} echo={contaminated}
-      blocked={utilitiesBlocked} onPower={onPower} onAction={onPresenceAction} />;
+      clockFormat={system.firmware.clockFormat} blocked={utilitiesBlocked} onPower={onPower} onAction={onPresenceAction} onSystem={onSystem} powerBlocked={liveServices.restrained} />;
 
     switch (activeApp) {
       case "origins":
@@ -392,6 +396,7 @@ function closeArchive() {
               <span>{postIsolation ? "STATUS: CONNECTED" : disconnected ? "Unreachable" : "Connected"}</span>
             </div>
 
+            <ServiceTable session={session} system={system} live={liveServices} onSystem={onSystem} />
             {postIsolation && <p className="system-label">ASSOCIATED OPERATOR: YOU</p>}
 
             <AnticipationButton cue="anticipate-termination" onAnticipate={onAnticipate}
@@ -629,7 +634,7 @@ function closeArchive() {
           ● {postIsolation ? "Operator Connected" : `Cosmic Network ${disconnected ? "Disconnected" : "Connected"}`}
         </span>
         <ConeTunesTaskbar player={music} onOpen={() => openApplication("music")} />
-        <CosmicClock clock={contamination.clock} onOpen={() => openApplication("time")} />
+        <CosmicClock clock={contamination.clock} format={system.firmware.clockFormat} onOpen={() => openApplication("time")} />
         <details className="cosmic-utilities-menu" ref={utilityMenu}>
           <summary>Cosmic Utilities</summary>
           <ul>{COSMIC_UTILITIES.map(([id, label]) => <li key={id}>

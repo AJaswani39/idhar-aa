@@ -1,3 +1,5 @@
+import { SecurityCenter, SystemPanel } from "./SystemServices";
+import { createRunState, reduceGamePhase } from "../engine/gamePhaseEngine";
 import { CosmicClock, CosmicUtility, CosmicStarfield } from "./CosmicUtilities";
 import { createContamination, createCosmicTime, setCosmicTime } from "../engine/cosmicTime";
 import { createPresenceAudio } from "../engine/presenceAudio";
@@ -15,6 +17,17 @@ import { HorrorPresentation, HorrorSettings } from "./HorrorIntrusion";
 import "./HarmonicSoundboard.css";
 
 export default function HorrorSoundboard() {
+  const [servicePreview, setServicePreview] = useState(null);
+
+  function openServicePreview(panel) {
+    const run = createRunState(true);
+    setServicePreview({ ...run, phase: "PLAYING", session: { ...run.session, story: { ...run.session.story, chapter: 5 } },
+      system: { ...run.system, panel: panel === "security" ? null : panel, manifestation: panel === "shutdown" } });
+  }
+
+  function previewSystemAction(command, value, id) {
+    setServicePreview((run) => reduceGamePhase(run, { type: "system", command, value, id, now: 0, roll: 0, settings: { intensity: "VENGEANCE" } }));
+  }
   const [settings, setSettings] = useState(DEFAULT_HORROR);
   const [mix, setMix] = useState(DEFAULT_MIX);
   const [active, setActive] = useState(null);
@@ -230,6 +243,14 @@ export default function HorrorSoundboard() {
         <CosmicClock clock={previewClock} />
         <CosmicUtility app="system" state={createContamination()} level={contaminationLevel} settings={settings} />
       </fieldset>
+      <fieldset><legend>Cosmic System Services</legend>
+        {Object.entries({ bios: "BIOS anomaly", security: "Protected services", recovery: "Recovery encounter", shutdown: "Shutdown manifestation" }).map(([id, label]) =>
+          <button key={id} onClick={() => openServicePreview(id)}>{label}</button>)}
+        {servicePreview && <button onClick={() => setServicePreview(null)}>Close service preview</button>}
+        {servicePreview && (servicePreview.system.panel
+          ? <SystemPanel system={servicePreview.system} onSystem={previewSystemAction} chapter={5} anomaly inline />
+          : <SecurityCenter session={servicePreview.session} system={servicePreview.system} logs={servicePreview.contamination.logs} onSystem={previewSystemAction} />)}
+      </fieldset>
       <div className="horror-preview-stage">
         {presence?.frames[presence.frame].screensaver && <CosmicStarfield
           pattern={presence.frames[presence.frame].screensaver} subdued={settings.disableJumpscares} />}
@@ -247,6 +268,7 @@ export default function HorrorSoundboard() {
           stop();
           setSettings(DEFAULT_HORROR);
           setEventLog([]);
+          setServicePreview(null);
           setMix(DEFAULT_MIX);
           setApp("files");
           setTempo(83);

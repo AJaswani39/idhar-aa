@@ -61,7 +61,7 @@ export function horrorBlocked(session) {
 }
 
 export function chooseIntrusion(run, signal, input) {
-  if (!input || run.phase !== "PLAYING" || run.snapshot || horrorBlocked(run.session) ||
+  if (!input || run.phase !== "PLAYING" || run.snapshot || run.system?.panel || horrorBlocked(run.session) ||
       run.session.displeasure >= 100) return null;
   const { horror, session } = run;
   const { now, settings, roll = 1, adaptive, app } = input;

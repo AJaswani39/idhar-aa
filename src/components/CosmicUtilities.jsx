@@ -13,8 +13,13 @@ function useClockText(clock) {
   return cosmicTimeText(clock, Math.max(now, clock.anchor ?? 0));
 }
 
-export function CosmicClock({ clock, onOpen }) {
-  const text = useClockText(clock);
+function formatClock(time, format) {
+  return format === "12" ? time.replace(/^([01]\d|2[0-3]):([0-5]\d:[0-5]\d)$/, (_, hours, rest) =>
+    `${Number(hours) % 12 || 12}:${rest} ${Number(hours) < 12 ? "AM" : "PM"}`) : time;
+}
+
+export function CosmicClock({ clock, onOpen, format }) {
+  const text = formatClock(useClockText(clock), format);
   return <button className="desktop-button cosmic-clock" onClick={onOpen} aria-label="Cosmic Standard Time">
     <span>CST</span> <span className={clock.display === "abhi, betu." ? "cosmic-font cosmic-font--betu" : undefined}>{text}</span>
   </button>;
@@ -51,8 +56,8 @@ export function StandbyScreen({ pattern, communication, subdued, wake }) {
   );
 }
 
-function TemporalDiagnostics({ state, onScan, blocked }) {
-  const text = useClockText(state.clock);
+function TemporalDiagnostics({ state, onScan, blocked, clockFormat }) {
+  const text = formatClock(useClockText(state.clock), clockFormat);
   const [scanned, setScanned] = useState(false);
   const discovered = state.logs.some(({ id, text }) => id.startsWith("encounter-") && text.includes("predates workstation"));
   return (
@@ -107,10 +112,24 @@ function CosmicCalendar({ level, echo }) {
   );
 }
 
-export function CosmicUtility({ app, state, level, echo, settings, blocked, onAction, onPower }) {
+function EventViewer({ logs }) {
+  const [filter, setFilter] = useState("ALL");
+  const categories = ["ALL", "SYSTEM", "SECURITY", "TEMPORAL", "HARMONIC", "NETWORK", "MANIFESTATION", "RECOVERY", "CLASSIFIED"];
+  const entries = [...logs].reverse().filter(({ category = "SYSTEM" }) => filter === "ALL" || filter === category);
+  return <div className="cosmic-utility">
+    <label>Event category <select value={filter} onChange={(event) => setFilter(event.target.value)}>
+      {categories.map((category) => <option key={category}>{category}</option>)}
+    </select></label>
+    {!entries.length && <p>No entries for this category.</p>}
+    <ol className="cosmic-logs">{entries.map(({ id, time, text, category = "SYSTEM", source = "HISTORICAL" }) =>
+      <li key={id}><details><summary><small>{time}</small> · <span>{text}</span></summary><p>{category} · {source}</p></details></li>)}</ol>
+  </div>;
+}
+
+export function CosmicUtility({ app, state, level, echo, settings, blocked, onAction, onPower, onSystem, powerBlocked, clockFormat }) {
   const profile = CONTAMINATION_LEVELS[level];
   switch (app) {
-    case "time": return <TemporalDiagnostics state={state} onScan={() => onAction("temporal-scan")} blocked={blocked} />;
+    case "time": return <TemporalDiagnostics state={state} onScan={() => onAction("temporal-scan")} blocked={blocked} clockFormat={clockFormat} />;
     case "system": return (
       <div className="cosmic-utility">
         <dl><dt>Workstation</dt><dd>{level >= 2 ? "ConeOS · operator-associated" : "ConeOS · research build"}</dd>
@@ -118,21 +137,22 @@ export function CosmicUtility({ app, state, level, echo, settings, blocked, onAc
           <dt>Permissions</dt><dd>{profile.permission}</dd><dt>Clock</dt><dd>Cosmic Standard Time</dd></dl>
       </div>
     );
-    case "events": return <div className="cosmic-utility">
-      <ol className="cosmic-logs">{[...state.logs].reverse().map(({ id, time, text }) =>
-        <li key={id}><small>{time}</small><p>{text}</p></li>)}</ol>
-    </div>;
+    case "events": return <EventViewer logs={state.logs} />;
     case "calendar": return <CosmicCalendar level={level} echo={echo} />;
     case "deleted": return <RecycleBin echo={echo} />;
     case "screensaver": return <div className="cosmic-utility">
       <CosmicStarfield subdued={settings.disableJumpscares} />
       <button className="desktop-button" disabled={blocked} onClick={() => onAction("standby")}>Enter standby</button>
     </div>;
+    case "recovery": return <button className="desktop-button" disabled={powerBlocked} onClick={() => onSystem("recovery")}>Enter Recovery Environment</button>;
     case "power": return <div className="cosmic-utility">
       <p className="system-label">WORKSTATION DISPLAY POLICY</p>
       <label><input type="checkbox" checked={state.standby} onChange={(event) => onPower(event.target.checked)} /> Allow idle standby</label>
       <p>Standby pauses the display. Activity returns to the open application.</p>
-      <button className="desktop-button" disabled={blocked} onClick={() => onAction("standby")}>Enter standby</button>
+      <button className="desktop-button" disabled={blocked} onClick={() => onAction("standby")}>Sleep / Enter standby</button>
+      <button className="desktop-button" disabled={powerBlocked} onClick={() => onSystem("restart")}>Restart ConeOS</button>
+      <button className="desktop-button" disabled={powerBlocked} onClick={() => onSystem("shutdown")}>Shut Down ConeOS</button>
+      <button className="desktop-button" disabled={powerBlocked} onClick={() => onSystem("recovery")}>Recovery Environment</button>
     </div>;
     default: return null;
   }

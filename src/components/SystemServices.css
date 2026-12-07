@@ -1,0 +1,19 @@
+.system-panel {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: auto;
+  padding: clamp(1rem, 5vw, 4rem);
+  background: #090e10;
+  color: #b0dec6;
+  font-family: monospace;
+}
+.system-panel[data-mode="shutdown"] { background: #000; }
+.shutdown-echo .cosmic-font { font-size: .75rem; }
+.system-panel--inline { position: relative; z-index: auto; }
+.system-panel nav { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: 1rem; }
+.system-panel pre { white-space: pre-wrap; }
+.service-table { overflow-x: auto; }
+.service-table th, .service-table td { padding: .4rem; text-align: left; }
+.service-table table { border-collapse: collapse; width: 100%; }
+.service-table tbody tr { border-top: 1px solid currentColor; }

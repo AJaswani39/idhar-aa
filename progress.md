@@ -98,3 +98,15 @@ Original prompt: Implement IDHAR AA v0.2.4 — Cosmic Audio Interference.
   fictional data, and temporary details share the existing Presence scheduler.
 - Standby keeps open applications mounted and accepts local input to wake.
   The development horror soundboard previews temporal and contamination states.
+
+## v0.3.6 Cosmic System Services
+
+- Added fictional firmware and power/recovery overlays. Startup and the simulated
+  restart menu admit the BIOS. Recovery preserves the active story session and
+  resets only its workstation settings or window layout.
+- Task Manager and the service/security utilities read one registry. Service
+  operations, network refusals, and harmonic activity feed the Cosmic Time log.
+- System overlays yield to cinematic priority. Development previews exercise
+  the same controls against an isolated run.
+- Manual follow-up covers late-chapter process disclosure, rare affectionate
+  encounters, and listening checks during pursuit and the Death Gate.

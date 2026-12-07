@@ -43,7 +43,7 @@ export const CONTAMINATION_LEVELS = [
 
 const HISTORICAL = [
   { id: "bootstrap", time: "PRESESSION", text: "Workstation image sealed. The preparation report contains no operator name." },
-  { id: "archive", time: "UNRESOLVED", text: "Historical synchronization record recovered without a source timestamp." },
+  { id: "archive", time: "UNRESOLVED", category: "CLASSIFIED", text: "Historical synchronization record recovered without a source timestamp." },
 ];
 
 export function createContamination() {
@@ -86,9 +86,22 @@ export function reduceContamination(before, next, action) {
   if (encounter && changed && frame?.log) {
     entries.push({ id: `encounter-${encounter.serial}-${encounter.frame}`, text: frame.log });
   }
+  if (before.session.chimeCount !== next.session.chimeCount) {
+    entries.push({ id: `connection-${next.session.chimeCount}`, category: "HARMONIC", text: "Connection chime registered." });
+  }
+  for (const message of next.session.behavior.messages) {
+    if (!before.session.behavior.messages.includes(message)) entries.push({ id: `harmonic-${message}`,
+      category: "HARMONIC", text: "Cosmic communication registered." });
+  }
+  if (before.system.entry !== next.system.entry && next.system.entry) entries.push(next.system.entry);
+  if (before.session.terminal.reconnectDeadline === null && next.session.terminal.reconnectDeadline !== null) {
+    entries.push({ id: `endpoint-${next.session.behavior.disconnectionAttempts}`, category: "NETWORK",
+      text: "Workstation endpoint disconnected. Operator endpoint remains connected." });
+  }
   for (const entry of entries) {
     if (state.logs.some(({ id }) => id === entry.id)) continue;
-    state = { ...state, logs: [...state.logs.slice(-47), { ...entry, time: cosmicTimeText(state.clock, now) }] };
+    state = { ...state, logs: [...state.logs.slice(-47), { category: frame?.log === entry.text ? (frame?.clock ? "TEMPORAL" : "MANIFESTATION") : "SYSTEM",
+      ...entry, time: cosmicTimeText(state.clock, now), source: "SESSION" }] };
   }
   return state;
 }
@@ -115,12 +128,16 @@ export function contaminationFrames(id, { roll = 0.5, app, chapter = 5, callback
     case "micro": {
       const signal = roll > 0.72 ? "INCOMPLETE_CONNECTION" : undefined;
       const diagnostics = { files: "Creation index · BEFORE INITIALIZATION", tasks: "PID ----  watchkeeper.echo  SUSPENDED",
+        services: "mummyjaan.exe · STATUS: PRESENT", security: "INSTANCE LOCATION: PRESENT",
+        recovery: "Startup completed before restart request.", events: "Manifestation recorded. No local witness.",
         deleted: "The deleted directory contains a new echo.", calendar: "Appointment received without an organizer.",
         system: "Permission label resynchronized.",
         terminal: callback ? "Previous endpoint request echoed without a sender." : "TIMESTAMP: 00:00:−01",
         network: callback ? "Previous connection inquiry echoed without a sender." : "LAST SIGNAL: BEFORE SESSION" };
       return [{ duration: 5300, micro: true, target: app, harmonic: signal, diagnostic: diagnostics[app],
-        log: "A temporary display discrepancy resolved without changes to user records." }];
+        log: ["services", "security", "recovery", "events"].includes(app)
+          ? "A service manifestation was logged without a local witness."
+          : "A temporary display discrepancy resolved without changes to user records." }];
     }
     case "standby": {
       const eyes = chapter >= 2 && settings?.intensity !== "ATMOSPHERIC" && roll > 0.66;
@@ -138,4 +155,5 @@ export const COSMIC_UTILITIES = [
   ["time", "Cosmic Time and Temporal Diagnostics"], ["system", "Cosmic System Properties"],
   ["events", "Cosmic Event Viewer"], ["calendar", "Cosmic Calendar"],
   ["deleted", "Cosmic Recycle Bin"], ["screensaver", "Cosmic Screensaver"], ["power", "Cosmic Power Manager"],
+  ["services", "Cosmic Service Manager"], ["security", "Cosmic Security Center"], ["recovery", "Cosmic Recovery Environment"],
 ];

@@ -30,6 +30,7 @@ import { EndingCollection, EndingScreen } from "./components/EndingScreens";
 import useCosmicNarrative from "./useCosmicNarrative";
 import "./App.css";
 import CosmicMessage from "./components/CosmicMessage";
+import { SystemPanel } from "./components/SystemServices";
 import CosmicDesktop from "./components/CosmicDesktop";
 import {  getCosmicState, COSMIC_ACTIONS, COSMIC_WARNINGS} from "./engine/cosmicEngine";
 const musicGreeting = createCommunication("conetunes-greeting", "kya sun rahe ho, betu?", "recognition", "betu");
@@ -44,12 +45,16 @@ const bootMessages = [
   "mummyjaan.exe instance connected."
 ];
 
-function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicVolume, audioControls, discovered, onDiscover, onNewGame, onTitle, onOrientation, preferences, onHintDismiss, onHintsChange, horrorSettings, setHorrorSettings }) {
-  const [run, advance] = useReducer(reduceGamePhase, startImmediately, createRunState);
+function GameRun({ startImmediately, firmware, onFirmware, audioContextRef, enableAudio, mix, onMusicVolume, audioControls, discovered, onDiscover, onNewGame, onTitle, onOrientation, preferences, onHintDismiss, onHintsChange, horrorSettings, setHorrorSettings }) {
+  const [run, advance] = useReducer(reduceGamePhase, { startImmediately, firmware }, (initial) => {
+    const state = createRunState(initial.startImmediately);
+    return initial.firmware ? { ...state, system: { ...state.system, firmware: initial.firmware } } : state;
+  });
   const [visibleCount, setVisibleCount] = useState(1);
   const [collectionOpen, setCollectionOpen] = useState(false);
   const [newGameOptions, setNewGameOptions] = useState(false);
-  const { phase, scene, session, snapshot, endingId, dreadScene, failsafeScene, horror, presence, contamination } = run;
+  const { phase, scene, session, snapshot, endingId, dreadScene, failsafeScene, horror, presence, contamination, system } = run;
+  useEffect(() => { onFirmware(system.firmware); }, [onFirmware, system.firmware]);
   const booting = phase === GAME_PHASES.BOOTING;
   const desktopReady = phase === GAME_PHASES.PLAYING;
   const conclusion = phase === GAME_PHASES.CHAPTER_V_CONCLUSION;
@@ -101,14 +106,18 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
   const corruption = useSyncExternalStore(music.subscribe, () => music.getSnapshot().corruption ?? 0);
   const profile = corruptionProfile(horrorSettings);
   const heardMusic = useSyncExternalStore(music.subscribe, () => music.getSnapshot().playing);
+  const soundtrackActive = useSyncExternalStore(music.subscribe, () => {
+    const state = music.getSnapshot();
+    return state.track?.id === "tritonefinity" && (state.playing || state.wantsPlay || state.position > 0);
+  });
   const greetingSeen = useRef(false);
   const [greetingOpen, setGreetingOpen] = useState(false);
   const playedChimeCount = useRef(0);
   const focusBeforeDread = useRef(null);
   const dreadOverlay = useRef(null);
   const majorEvent = session.authorizationSequence !== null || session.interventionDeadline !== null;
-  const uiSuspended = isolated || dreadActive || failsafeActive || conclusion;
-  const communicationId = desktopReady && !horrorPauses && !session.renderer.active && interventionDeadline === null && session.authorizationSequence === null
+  const uiSuspended = Boolean(system.panel) || isolated || dreadActive || failsafeActive || conclusion;
+  const communicationId = desktopReady && !system.panel && !horrorPauses && !session.renderer.active && interventionDeadline === null && session.authorizationSequence === null
     ? behavior.messages[0]
     : undefined;
 
@@ -281,7 +290,7 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
   }, [audioMode, chimeCount, conclusionCue, conclusionEvent, communicationId, cueEvent, cueId, dialogue, dreadScene, failsafeEvent, failsafeHarmonic, horror.counts.proximity, horrorCue, horrorEventKey, playCue, zoneStage]);
 
   useEffect(() => {
-    if (!booting) return;
+    if (!booting || system.panel) return;
 
     const timers = bootMessages.slice(1).map((_, index) =>
       setTimeout(() => {
@@ -297,7 +306,18 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
       timers.forEach((timer) => clearTimeout(timer));
       clearTimeout(desktopTimer);
     };
-  }, [booting, playCue]);
+  }, [booting, playCue, system.panel]);
+
+  useEffect(() => {
+    if (system.panel === "bios" || (!booting && phase !== GAME_PHASES.TITLE && system.panel !== "restart")) return;
+    function openFirmware(event) {
+      if (event.key !== "F2" && event.key !== "F12") return;
+      event.preventDefault();
+      if (!event.repeat) advance({ type: "system", command: "bios", now: performance.now() });
+    }
+    window.addEventListener("keydown", openFirmware);
+    return () => window.removeEventListener("keydown", openFirmware);
+  }, [booting, phase, system.panel]);
 
   useEffect(() => {
     if (!isolated) return;
@@ -411,6 +431,17 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
     dispatch({ type: "displeasure", change });
   }
 
+  function onSystem(command, value, id) {
+    const input = horrorInput();
+    advance({ type: "system", command, value, id, ...input, dangerActive: dangerTempo(displeasure) !== null });
+    if (command === "check") onPresenceAction("security-check");
+  }
+
+  const systemPanel = system.panel && <SystemPanel system={system} onSystem={onSystem} chapter={session.story.chapter}
+    anomaly={contamination.logs.some(({ text }) => text.includes("predates workstation"))} />;
+
+  if (systemPanel && (booting || phase === GAME_PHASES.TITLE)) return systemPanel;
+
   if (collectionOpen) {
     return <EndingCollection discovered={discovered} onBack={() => setCollectionOpen(false)} />;
   }
@@ -437,7 +468,8 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
         <p>Psychological horror with sudden sounds and visual intrusions.</p>
         <HorrorSettings settings={horrorSettings} onChange={setHorrorSettings} />
         {audioControls}
-        <small>Development Build 0.3.5</small>
+        <button onClick={() => onSystem("bios")}>Open Cosmic BIOS (F2 / F12)</button>
+        <small>Development Build 0.3.6</small>
       </main>
     );
   }
@@ -475,6 +507,10 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
             horrorSettings.intensity !== "ATMOSPHERIC" ? "horror-distortion" : undefined}>
           <CosmicDesktop
             session={session}
+            system={system}
+            onSystem={onSystem}
+            liveServices={{ communication: Boolean(communicationId || cueId), presence: Boolean(activePresence || activeHorror),
+              standby: Boolean(screensaver), pursuit: soundtrackActive, playing: heardMusic, restrained: majorEvent || dangerTempo(displeasure) !== null || audioClaimed }}
             audioControls={audioControls}
             onAppChange={onAppChange}
             onPresenceAction={onPresenceAction}
@@ -519,7 +555,8 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
             displeasure={displeasure}
           />
         </div>
-        {screensaver && <StandbyScreen pattern={screensaver} communication={presenceMessage}
+        {systemPanel}
+        {!systemPanel && screensaver && <StandbyScreen pattern={screensaver} communication={presenceMessage}
           subdued={horrorSettings.disableJumpscares}
           wake={() => advance({ type: "presence-cancel", reason: "desktop restored", now: performance.now() })} />}
         {fullHorror && <HorrorPresentation active={activeHorror} settings={horrorSettings} chapter={session.story.chapter} />}
@@ -559,11 +596,12 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
         ConeOS — System Initialization
       </div>
 
-      {bootMessages.slice(0, visibleCount).map((message, index) => (
+      <button className="desktop-button" onClick={() => onSystem("bios")}>Open Cosmic BIOS (F2 / F12)</button>
+      {bootMessages.slice(0, visibleCount).filter((_, index) => system.firmware.bootDetail === "verbose" || index === bootMessages.length - 1).map((message) => (
         <p
-          key={index}
+          key={message}
           className={
-            index === bootMessages.length - 1
+            message === bootMessages.at(-1)
               ? "cosmic-message"
               : "boot-message"
           }
@@ -613,6 +651,7 @@ function GameRun({ startImmediately, audioContextRef, enableAudio, mix, onMusicV
 export default function App() {
   const [run, setRun] = useState({ id: 0, startImmediately: false });
   const [mix, setMix] = useState(DEFAULT_MIX);
+  const [firmware, setFirmware] = useState(null);
   const [orientation, setOrientation] = useState(false);
   const [horrorSettings, setHorrorSettings] = useState(readHorrorSettings);
   const [preferences, setPreferences] = useState(readOrientation);
@@ -675,6 +714,8 @@ export default function App() {
     <GameRun
       key={run.id}
       startImmediately={run.startImmediately}
+      firmware={firmware}
+      onFirmware={setFirmware}
       audioContextRef={audioContextRef}
       enableAudio={enableAudio}
       mix={mix}
