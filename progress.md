@@ -136,3 +136,10 @@ against an isolated run.
   separate and contain only eligible records.
 - The Canon Inspector is development-only. Runtime font, harmonic, phase,
   social, and consequence authority stays in the existing game systems.
+
+## v0.3.7.2 Keenchhit Intelligence
+
+- Added optional Puter settings, gated multi-character requests, offline
+  fallback, and an isolated development NPC Laboratory.
+- SDK loading is opt-in. Automated checks use mocked responses and offline
+  templates. The model has no access to gameplay actions.

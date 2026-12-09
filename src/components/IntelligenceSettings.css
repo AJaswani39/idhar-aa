@@ -1,0 +1,6 @@
+.keenchhit-intelligence { max-width: min(42rem, 100%); }
+.keenchhit-intelligence > summary { cursor: pointer; }
+.keenchhit-settings { background: #14242b; color: #edf4f2; padding: .8rem; }
+.keenchhit-settings button, .keenchhit-settings label { margin: .25rem .35rem .25rem 0; }
+.keenchhit-settings label { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+.keenchhit-settings select { max-width: 100%; }

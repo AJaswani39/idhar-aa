@@ -1,3 +1,4 @@
+import IntelligenceSettings from "./components/IntelligenceSettings";
 import { StandbyScreen } from "./components/CosmicUtilities";
 import { contaminationLevel, cosmicTimeText } from "./engine/cosmicTime";
 import { createPresenceAudio } from "./engine/presenceAudio";
@@ -509,9 +510,10 @@ function GameRun({ startImmediately, firmware, onFirmware, audioContextRef, enab
         <label><input type="checkbox" checked={preferences.hints} onChange={(event) => onHintsChange(event.target.checked)} /> Contextual hints</label>
         <p>Psychological horror with sudden sounds and visual intrusions.</p>
         <HorrorSettings settings={horrorSettings} onChange={setHorrorSettings} />
+        <IntelligenceSettings />
         {audioControls}
         <button onClick={() => onSystem("bios")}>Open Cosmic BIOS (F2 / F12)</button>
-        <small>Development Build 0.3.7.1</small>
+        <small>Development Build 0.3.7.2</small>
       </main>
     );
   }
@@ -561,7 +563,7 @@ function GameRun({ startImmediately, firmware, onFirmware, audioContextRef, enab
             utilitiesBlocked={Boolean(blockedPresence || activePresence)}
             onPower={(enabled) => advance({ type: "contamination-power", enabled, now: performance.now() })}
             presenceMessage={presenceMessage}
-            horrorSettings={<HorrorSettings settings={horrorSettings} onChange={setHorrorSettings} />}
+            horrorSettings={<><HorrorSettings settings={horrorSettings} onChange={setHorrorSettings} /><IntelligenceSettings /></>}
             intrusion={activeHorror && !fullHorror ? activeHorror : null}
             intensity={horrorSettings}
             corruption={horrorSettings.disableJumpscares ? 0 : corruption}

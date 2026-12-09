@@ -81,7 +81,7 @@ export default function CanonInspector() {
   return <main className="canon-inspector">
     <header>
       <div><p className="canon-meta">CONEOS DEVELOPMENT</p><h1>Canon Inspector</h1></div>
-      <nav aria-label="Development navigation"><a href="/">Game title</a><a href="/horror-soundboard">Horror soundboard</a></nav>
+      <nav aria-label="Development navigation"><a href="/">Game title</a><a href="/horror-soundboard">Horror soundboard</a><a href="/npc-lab">NPC Laboratory</a></nav>
     </header>
     <section className="canon-control-panel" aria-labelledby="canon-filters">
       <h2 id="canon-filters">Registry filters</h2>
