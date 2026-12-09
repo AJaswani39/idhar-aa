@@ -128,3 +128,11 @@ against an isolated run.
 - Intranet encounters share Presence eligibility and cancellation. Selected
   evidence enters the shared event log. The developer panel uses isolated state
   for chapter gates, encounters, and system telemetry.
+
+## v0.3.7.1 Lorefinity
+
+- Added a source-linked Coneverse registry and deterministic, chapter- and
+  actor-filtered knowledge retrieval. NPC packets keep fictional quotations
+  separate and contain only eligible records.
+- The Canon Inspector is development-only. Runtime font, harmonic, phase,
+  social, and consequence authority stays in the existing game systems.
