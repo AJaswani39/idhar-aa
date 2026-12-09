@@ -143,3 +143,11 @@ against an isolated run.
   fallback, and an isolated development NPC Laboratory.
 - SDK loading is opt-in. Automated checks use mocked responses and offline
   templates. The model has no access to gameplay actions.
+
+## v0.3.7.3 Keenchhitfinity
+
+- Added run-local posts, threaded comments, drafts, profiles, community controls
+  and a ConeOS inbox with internal thread navigation.
+- Canon-based selection creates at most one inference request per contribution.
+  Validated replies arrive through local timers. Simulated power transitions pause
+  delivery and terminal consequence phases cancel pending presentation.

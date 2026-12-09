@@ -1,4 +1,11 @@
 const variants = {
+  "dotted-quarter": [["neutral", "Follow four dotted-quarter pulses in each 12/8 bar. The ascending organ tritones help keep the phrase unsettled."]],
+  "mix-desk": [["professional", "Listen to how the rock of the bass and the drums keep the same pulse while the arrangement changes."]],
+  "second-hand": [["professional", "Keep both clock readings in the order you observed them. The report needs that sequence."]],
+  "audit-desk": [["professional", "Record the process and its endpoint separately so the evidence preserves both observations."]],
+  "cuff-registry": [["warm", "Fasten the cuffs before the shift if they brush the workstation controls."]],
+  "paper-trail": [["neutral", "Write down when the record ends. Leave uncertainty visible for the next person reading it."]],
+
   daapu: [
     ["professional", "Re. Write down what you observed and when it happened. Compare independent records before drawing a conclusion."],
     ["professional", "Keep the original record, re. A label in Task Manager is one observation. Check it against a second source."],
@@ -24,10 +31,10 @@ export const offlineProvider = {
   connect: async () => {},
   disconnect: async () => {},
   listModels: async () => [],
-  generate({ packets, topic, communityId }) {
+  generate({ packets, topic, communityId, batchIds }) {
     let variation = 0;
     for (const character of topic) variation = (variation + character.codePointAt(0)) % 65536;
-    return packets.map((packet) => {
+    return packets.map((packet, index) => {
       const characterId = packet.character.id;
       const lines = variants[characterId] ?? [["neutral", "I can describe what I observed. I would leave the rest open."]];
       const [tone, template] = lines[variation % lines.length];
@@ -35,7 +42,7 @@ export const offlineProvider = {
       const body = characterId === "instance-0" ? template :
         fact ? template + " " + fact.summary :
           communityId === "cosmictime" ? template + " Keep the observed clock reading with your notes." : template;
-      return { characterId, body, replyToId: null, tone };
+      return { characterId, body, replyToId: index === 1 && batchIds?.length && variation % 2 === 0 ? batchIds[0] : null, tone };
     });
   },
 };

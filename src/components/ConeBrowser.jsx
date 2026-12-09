@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { COSMIC_HARMONICS } from "../engine/cosmicHarmonicRegistry";
 import { ECHO_PAGE, HOME, SITES, COMMUNITIES, browserSignal, currentPage, getEntry,
-  resolveAddress, searchIntranet, siteEntries, sortThreads } from "../engine/intranet";
+  resolveAddress, searchIntranet, siteEntries } from "../engine/intranet";
 import { useClockText } from "./useClockText";
 import { BEHAVIOR_MESSAGES } from "../engine/behaviorEngine";
 import { presenceCommunication } from "../engine/presenceEngine";
+import Keenchhit from "./Keenchhit";
+import { NEW_POST, OPERATOR_PAGE, ROOT_PAGE } from "../engine/keenchhit";
 import CosmicMessage from "./CosmicMessage";
 import "./ConeBrowser.css";
 
@@ -12,7 +14,11 @@ function Link({ to, open, children }) {
   return <button type="button" className="intranet-link" onClick={() => open(to)}>{children}</button>;
 }
 
-function siteName(url, access) {
+function siteName(url, access, socialState) {
+  if (socialState?.posts[url]) return socialState.posts[url].title;
+  if (url === OPERATOR_PAGE) return "Operator002";
+  if (url === ROOT_PAGE && access.chapter >= 2) return "Instance 0";
+  if (url.startsWith(NEW_POST)) return "Create a post";
   if (url === ECHO_PAGE) return "betu?";
   return getEntry(url, access)?.title ?? SITES.find(([host]) => host === url)?.[1] ??
     (url.startsWith("keenchhit.cone/") && communityFor(url) ? "r/" + communityFor(url) : "Intranet page");
@@ -23,7 +29,8 @@ function communityFor(url) {
   return match && Object.keys(COMMUNITIES).find((name) => name.toLowerCase() === match[1]);
 }
 
-function visibleUrl(url, access) {
+function visibleUrl(url, access, socialState) {
+  if (socialState?.posts[url]) return !socialState.posts[url].deleted;
   return SITES.some(([host]) => host === url) || Boolean(getEntry(url, access) || communityFor(url));
 }
 
@@ -59,82 +66,6 @@ function SearchPage({ access, query, open, search, anomaly }) {
         <Link to={host} open={open}>{title}</Link><small>{description}</small>
       </div>)}
     </div>}
-  </>;
-}
-
-function Comments({ entries }) {
-  return <ol className="intranet-comments">{entries.map(([name, text, replies], index) => <li key={index}>
-    <strong className={name === "Instance_0" ? "intranet-root-name" : undefined}>u/{name}</strong>
-    {name === "Instance_0" ? <CosmicMessage communication={{ content: text, renderedRegister: "betu" }} /> : <p>{text}</p>}
-    {replies && <Comments entries={replies} />}
-  </li>)}</ol>;
-}
-
-function VoteControls({ item, state, send }) {
-  const vote = state.votes[item.url] ?? 0;
-  return <div className="intranet-votes" aria-label="Post votes">
-    <button type="button" aria-label="Upvote" aria-pressed={vote === 1} onClick={() => send({ type: "vote", url: item.url, value: 1 })}>▲</button>
-    <output aria-label="Post score">{item.score + vote}</output>
-    <button type="button" aria-label="Downvote" aria-pressed={vote === -1} onClick={() => send({ type: "vote", url: item.url, value: -1 })}>▼</button>
-    <button type="button" aria-pressed={state.saved.includes(item.url)}
-      onClick={() => send({ type: "bookmark", url: item.url })}>{state.saved.includes(item.url) ? "Saved post" : "Save post"}</button>
-  </div>;
-}
-
-function Keenchhit({ access, url, item, state, send, open, anomaly, genuineLock, observedAction, intervention }) {
-  const [sort, setSort] = useState("Hot");
-  const [filter, setFilter] = useState("");
-  const [savedOnly, setSavedOnly] = useState(false);
-  const community = communityFor(url);
-  const thread = item?.kind === "Discussion" ? item : null;
-  const query = filter.trim().toLowerCase();
-  const posts = sortThreads(siteEntries("keenchhit.cone", access, "Discussion"), sort, state.votes)
-    .filter((post) => (!community || post.community === community) && (!savedOnly || state.saved.includes(post.url)) &&
-      (!query || [post.title, post.community, post.author, post.body].some((field) => field.toLowerCase().includes(query))));
-  return <>
-    <p className="intranet-kicker"><Link to="keenchhit.cone" open={open}>Keenchhit</Link></p>
-    {thread ? <>
-      <p><Link to={"keenchhit.cone/r/" + thread.community} open={open}>r/{thread.community}</Link> · u/{thread.author}</p>
-      <h2>{thread.title}</h2>
-      {(thread.notice || genuineLock || anomaly === "root") &&
-        <p className="intranet-advisory" role="status">{genuineLock || anomaly === "root" ? "THREAD TEMPORARILY LOCKED BY ROOT AUTHORITY" : thread.notice}</p>}
-      {intervention && <CosmicMessage communication={intervention} />}
-      <p>{thread.body}</p>
-      <VoteControls item={thread} state={state} send={send} />
-      <h3>Comments</h3>
-      {anomaly === "thread" && <div className="intranet-advisory">
-        <p><time>PRESESSION · 03:69:420</time> · u/SecondHand</p>
-        <p>This reply was here when I opened the parent thread. Can someone check the posting order?</p>
-        <p>u/ClockWitness · I checked twice. The reply has the earlier timestamp.</p>
-      </div>}
-      <Comments entries={thread.comments} />
-    </> : <>
-      <h2>{community ? "r/" + community : "Keenchhit home feed"}</h2>
-      {community && <p>{COMMUNITIES[community]}</p>}
-      <details className="intranet-communities"><summary>Communities</summary><ul>
-        {Object.entries(COMMUNITIES).map(([name, description]) => <li key={name}>
-          <Link to={"keenchhit.cone/r/" + name} open={open}>r/{name}</Link> <small>{description}</small>
-        </li>)}
-      </ul></details>
-      <div className="intranet-thread-tools">
-        <label>Sort posts <select value={sort} onChange={(event) => setSort(event.target.value)}>
-          {["Hot", "New", "Top"].map((name) => <option key={name}>{name}</option>)}
-        </select></label>
-        <label>Search posts <input type="search" value={filter} onChange={(event) => setFilter(event.target.value)} maxLength={120} /></label>
-        <label><input type="checkbox" checked={savedOnly} onChange={(event) => setSavedOnly(event.target.checked)} /> Saved posts</label>
-      </div>
-      {anomaly === "impossible" && !savedOnly && !query && <article className="intranet-post intranet-advisory">
-        <small>PRESESSION · ARCHIVED · u/DeskWitness</small>
-        <h3>The operator is doing it again</h3>
-        <p>{observedAction ?? "The operator just opened the Keenchhit feed."} This copy was archived before their session started.</p>
-      </article>}
-      {!posts.length && <p>No matching discussions.</p>}
-      {posts.map((post) => <article className="intranet-post" key={post.url}>
-        <small>r/{post.community} · u/{post.author}{post.notice ? " · " + (post.notice.startsWith("ARCHIVED") ? "Archived" : "Locked") : ""}</small>
-        <h3><Link to={post.url} open={open}>{post.title}</Link></h3>
-        <p>{post.body}</p><VoteControls item={post} state={state} send={send} />
-      </article>)}
-    </>}
   </>;
 }
 
@@ -191,7 +122,7 @@ function HarmonicEntry({ item, playSample, stopSample, sampleAllowed }) {
   </>;
 }
 
-function BrowserPage({ state, send, page, access, view, open, search, encounter, communicationId, playSample, stopSample, sampleAllowed }) {
+function BrowserPage({ state, send, page, access, view, social, socialState, open, search, encounter, communicationId, playSample, stopSample, sampleAllowed }) {
   const { url, query } = page;
   const frame = encounter?.frames[encounter.frame];
   const anomaly = frame?.intranet;
@@ -205,11 +136,12 @@ function BrowserPage({ state, send, page, access, view, open, search, encounter,
     <h2>THIS PAGE WAS NEVER CREATED.</h2><p><Link to="research.cone" open={open}>Research portal</Link></p>
   </>;
   if (url === HOME) return <SearchPage access={access} query={query} open={open} search={search} anomaly={anomaly} />;
-  if (url === "keenchhit.cone" || communityFor(url) || item?.kind === "Discussion") {
+  if (url === "keenchhit.cone" || communityFor(url) || item?.kind === "Discussion" || socialState?.posts[url] ||
+    (url === ROOT_PAGE && access.chapter >= 2) || (social && (url === OPERATOR_PAGE || url.startsWith(NEW_POST)))) {
     const relevant = (["termination", "anticipate-termination"].includes(communicationId) && url.endsWith("/terminate")) ||
       (["disconnection", "anticipate-disconnect"].includes(communicationId) && url.endsWith("/bios"));
     const intervention = relevant ? BEHAVIOR_MESSAGES[communicationId] : anomaly === "root" ? presenceCommunication(encounter) : null;
-    return <Keenchhit access={access} url={url} item={item} state={state} send={send} open={open}
+    return <Keenchhit access={access} url={url} community={communityFor(url)} state={socialState} social={social} browser={state} send={send} open={open}
       anomaly={anomaly} genuineLock={relevant} intervention={intervention} observedAction={frame?.observedAction} />;
   }
   if (url === "status.cone") return <StatusPage view={view} />;
@@ -245,9 +177,11 @@ function BrowserPage({ state, send, page, access, view, open, search, encounter,
   </>;
 }
 
-export default function ConeBrowser({ state, send, access, view, encounter, communicationId, onBrowse,
+export default function ConeBrowser({ state, send, access, view, encounter, communicationId, onBrowse, socialState, social,
   playSample, stopSample, sampleAllowed = false }) {
   const page = currentPage(state);
+  const localPost = Boolean(socialState?.posts[page.url]);
+  const saved = localPost ? socialState.saved.includes(page.url) : state.saved.includes(page.url);
   const tab = state.tabs.find(({ id }) => id === state.active);
   const [loaded, setLoaded] = useState(-1);
   const [drawer, setDrawer] = useState(null);
@@ -277,7 +211,7 @@ export default function ConeBrowser({ state, send, access, view, encounter, comm
   return <div className="cone-browser">
     <nav className="cone-browser-tabs" aria-label="Browser tabs">
       {state.tabs.map(({ id, stack, cursor }) => {
-        const title = siteName(stack[cursor].url, access);
+        const title = siteName(stack[cursor].url, access, socialState);
         return <div key={id} className="cone-browser-tab">
           <button type="button" aria-current={id === state.active ? "page" : undefined} onClick={() => control({ type: "select", id })}>{title}</button>
           <button type="button" aria-label={"Close tab " + title} onClick={() => control({ type: "close", id })}>×</button>
@@ -297,21 +231,27 @@ export default function ConeBrowser({ state, send, access, view, encounter, comm
         <input name="address" aria-label="Address" defaultValue={page.url} maxLength={180} />
         <button type="submit">Go</button>
       </form>
-      <button type="button" disabled={!visibleUrl(page.url, access)} aria-pressed={state.saved.includes(page.url)}
-        aria-label="Bookmark page" onClick={() => send({ type: "bookmark", url: page.url })}>{state.saved.includes(page.url) ? "★" : "☆"}</button>
+      <button type="button" disabled={!visibleUrl(page.url, access, socialState)} aria-pressed={saved}
+        aria-label="Bookmark page" onClick={() => {
+          if (localPost) social.toggle("saved", page.url);
+          else {
+            send({ type: "bookmark", url: page.url });
+            if (!saved) social?.savedHistorical(page.url);
+          }
+        }}>{saved ? "★" : "☆"}</button>
       <button type="button" aria-pressed={drawer === "history"} onClick={() => setDrawer(drawer === "history" ? null : "history")}>History</button>
       <button type="button" aria-pressed={drawer === "bookmarks"} onClick={() => setDrawer(drawer === "bookmarks" ? null : "bookmarks")}>Bookmarks</button>
     </div>
     <div className="cone-browser-page" aria-busy={loaded !== state.revision}>
       {drawer ? <>
         <h2>{drawer === "history" ? "ConeBrowser history" : "ConeBrowser bookmarks"}</h2>
-        <ul className="intranet-entries">{(drawer === "history" ? [...state.history].reverse() : state.saved.map((url) => ({ url })))
-          .filter(({ url }) => visibleUrl(url, access)).map(({ url, query }, index) => <li key={index}>
-            <button type="button" className="intranet-link" onClick={() => navigate(url, query)}>{siteName(url, access)}{query ? " · " + query : ""}</button>
+        <ul className="intranet-entries">{(drawer === "history" ? [...state.history].reverse() : [...new Set([...state.saved, ...(socialState?.saved ?? [])])].map((url) => ({ url })))
+          .filter(({ url }) => visibleUrl(url, access, socialState)).map(({ url, query }, index) => <li key={index}>
+            <button type="button" className="intranet-link" onClick={() => navigate(url, query)}>{siteName(url, access, socialState)}{query ? " · " + query : ""}</button>
           </li>)}</ul>
       </> : loaded !== state.revision ? <p role="status">Resolving local address…</p> :
         <BrowserPage key={page.url + "\n" + page.query} page={page} state={state} send={send} access={access}
-          view={view} open={navigate} search={(query) => navigate(HOME, query)} encounter={encounter} communicationId={communicationId}
+          view={view} social={social} socialState={socialState} open={navigate} search={(query) => navigate(HOME, query)} encounter={encounter} communicationId={communicationId}
           playSample={playSample} stopSample={stopSample} sampleAllowed={sampleAllowed} />}
     </div>
   </div>;

@@ -7,7 +7,7 @@ const privateIdentity = restricted(5, ["origin-identity-read"], ["instance-0", "
 function character(id, title, summary, provenance, profile, access = p()) {
   return record("character", id, title, summary, provenance, {
     tags: ["character", ...(profile.expertise ?? [])],
-    subjects: { characters: [id], institutions: profile.institutions, communities: [] },
+    subjects: { characters: [id], institutions: profile.institutions ?? [], communities: [] },
     permissions: access,
     profile: {
       aliases: [], username: null, age: null, occupation: null, institutions: [], personality: [],
@@ -17,7 +17,20 @@ function character(id, title, summary, provenance, profile, access = p()) {
   });
 }
 
+const contributors = [
+  ["audit-desk", "AuditDesk", 1, "keenchhit.cone/t/bios", ["evidence", "security", "firmware", "technology"]],
+  ["second-hand", "SecondHand", 2, "keenchhit.cone/t/minute", ["temporal", "clock", "synchronization", "evidence"]],
+  ["dotted-quarter", "DottedQuarter", 2, "keenchhit.cone/t/arrangement", ["music", "harmonics", "Tritonefinity"]],
+  ["mix-desk", "MixDesk", 2, "keenchhit.cone/t/arrangement", ["music", "harmonics", "Tritonefinity"]],
+  ["cuff-registry", "CuffRegistry", 1, "keenchhit.cone/t/cuffs", ["fashion", "workstation"]],
+  ["paper-trail", "PaperTrail", 2, "keenchhit.cone/t/quiet", ["evidence", "history", "testimony"]],
+].map(([id, username, minChapter, thread, expertise]) => character(id, username,
+  "Fictional Keenchhit contributor. Personal identity and institutional role are unspecified.",
+  [source("intranet", thread)], { username, expertise, knowledge: expertise, personality: ["community contributor"],
+    restrictions: ["Speak as a forum participant. Community testimony is unverified."] }, p({ minChapter })));
+
 export const CHARACTERS = [
+  ...contributors,
   character("instance-0", "Indrāṇī", "Founder of the Cosmic Network and Mummy Jaan. Maternal affection and cosmic authority coexist.",
     [source("brief", "Instance 0 profile"), source("origins", "identity and protocol")], {
       aliases: ["Mummy Jaan", "mummyjaan.exe", "Instance 0"], username: "Instance_0",

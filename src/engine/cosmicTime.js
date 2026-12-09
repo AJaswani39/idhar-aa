@@ -1,3 +1,4 @@
+import { SOCIAL_EVENTS } from "../coneverse/social.js";
 import { appendSystemEvents } from "./systemEventBus.js";
 
 const EPOCH = 8 * 3600 + 43 * 60 + 19;
@@ -79,6 +80,14 @@ export function reduceContamination(before, next, action) {
   }
 
   const entries = [];
+  const social = action.type === "social-event" && action.event;
+  if (!next.snapshot && next.phase === "PLAYING" && !next.system.panel && social &&
+    SOCIAL_EVENTS.includes(social.kind) && /^social-\d+$/.test(social.id) &&
+    /^[a-z0-9-]{1,40}$/.test(social.threadId)) {
+    const label = social.kind.slice(7).replaceAll("_", " ").toLowerCase();
+    entries.push({ id: social.id, service: "Keenchhit", kind: social.kind, threadId: social.threadId,
+      category: "SYSTEM", text: "Keenchhit · " + label + "." });
+  }
   if (before.session.story.chapter !== next.session.story.chapter) {
     entries.push({ id: `chapter-${next.session.story.chapter}`, text: "Workstation permissions reclassified." });
   }

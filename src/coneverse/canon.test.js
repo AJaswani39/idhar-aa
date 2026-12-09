@@ -21,7 +21,7 @@ const has = (items, id) => items.some((item) => item.id === id);
 
 test("the registry is valid, immutable, covers the existing protocol, and preserves source meanings", () => {
   assert.deepEqual(validateRegistry(), []);
-  assert.equal(REGISTRY.filter(({ kind }) => kind === "character").length, 9);
+  assert.equal(REGISTRY.filter(({ kind }) => kind === "character").length, 15);
   assert.equal(REGISTRY.filter(({ kind }) => kind === "community").length, 9);
   assert.ok(Object.isFrozen(byId("daapu").profile.speech));
   for (const entry of Object.values(COSMIC_HARMONICS)) {

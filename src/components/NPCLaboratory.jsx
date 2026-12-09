@@ -6,6 +6,7 @@ import { offlineProvider } from "../ai/offlineProvider";
 import { COMMUNITY_RECORDS } from "../coneverse/world";
 import { CHARACTERS } from "../coneverse/characters";
 import { MILESTONES } from "../coneverse/schema";
+import SocialLab from "./SocialLab";
 import IntelligenceSettings from "./IntelligenceSettings";
 import "./CanonInspector.css";
 
@@ -144,5 +145,6 @@ export default function NPCLaboratory() {
       <ReplyList replies={result.replies} />
       {result.provider === "puter" && <><h3>Offline comparison</h3><ReplyList replies={offlineProvider.generate(request)} /></>}
     </section>}
+    <SocialLab />
   </main>;
 }

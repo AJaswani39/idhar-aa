@@ -67,7 +67,7 @@ const applications = [
 const terminalApplication = { id: "terminal", name: "ConeOS Terminal", icon: "⌨" };
 
 function CosmicDesktop({
-  session, system, onSystem, systemView,
+  session, system, onSystem, systemView, social, socialState,
   audioControls,
   onAppChange, onPresenceAction, presence, presenceMessage, contamination, contaminationLevel, utilitiesBlocked, onPower, horrorSettings, intrusion, intensity, horrorNotice, corruption, pursuitStill,
   preferences, onHintDismiss,
@@ -272,6 +272,8 @@ function closeArchive() {
   const contaminated = presence?.frames[presence.frame]?.micro;
   const cursor = useRef(null);
   const utilityMenu = useRef(null);
+  const inbox = useRef(null);
+  const unreadSocial = socialState.notifications.filter(({ read }) => !read).length;
 
   function renderApplication() {
     if (activeApp === "services") return <ServiceTable view={systemView} onSystem={onSystem} />;
@@ -283,7 +285,7 @@ function closeArchive() {
     switch (activeApp) {
       case "browser":
         return <ConeBrowser state={browser} send={sendBrowser} access={accessFor(session)} view={systemView}
-          encounter={presence} communicationId={communicationId} onBrowse={onPresenceAction}
+          encounter={presence} communicationId={communicationId} onBrowse={onPresenceAction} social={social} socialState={socialState}
           playSample={onReferencePlay} stopSample={onReferenceStop} sampleAllowed={referenceAllowed} />;
       case "origins":
         return <OriginArchives state={session.chapterV} dispatch={onChapterV} />;
@@ -653,6 +655,18 @@ function closeArchive() {
               openApplication(id);
             }}>{label}</button>
           </li>)}</ul>
+        </details>
+        <details ref={inbox} className="cone-social-inbox">
+          <summary>Keenchhit inbox ({unreadSocial})</summary>
+          <label><input type="checkbox" checked={socialState.notificationEnabled} onChange={social.toggleNotifications} /> Keenchhit notifications</label>
+          {unreadSocial > 0 && <button className="desktop-button" onClick={() => social.markRead(null)}>Mark all as read</button>}
+          {socialState.notifications.length ? <ul>{socialState.notifications.map(({ id, label, url, time, read }) =>
+            <li key={id}><button className="desktop-button" onClick={() => {
+              social.markRead(id);
+              sendBrowser({ type: "navigate", url });
+              openApplication("browser");
+              inbox.current.open = false;
+            }}>{read ? "" : "New · "}{label}</button> <time>{time} CST</time></li>)}</ul> : <p>No Keenchhit notices.</p>}
         </details>
         {horrorSettings}
         {audioControls}

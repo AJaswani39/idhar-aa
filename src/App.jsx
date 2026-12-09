@@ -1,3 +1,5 @@
+import { useSocialSession } from "./components/useSocialSession";
+import { contextFromRun } from "./coneverse/knowledge";
 import IntelligenceSettings from "./components/IntelligenceSettings";
 import { StandbyScreen } from "./components/CosmicUtilities";
 import { contaminationLevel, cosmicTimeText } from "./engine/cosmicTime";
@@ -437,6 +439,14 @@ function GameRun({ startImmediately, firmware, onFirmware, audioContextRef, enab
     };
   }, [dismissGreeting, greetingEligible, greetingOpen, music]);
 
+  const social = useSocialSession({
+    status: pastDeathGate ? "terminal" : desktopReady && !uiSuspended && !fullHorror && !screensaver && !majorEvent ? "active" : "paused",
+    access: accessFor(session), context: contextFromRun(run), communicationId,
+    rootLock: presenceFrame?.intranet === "root",
+    timestamp: () => cosmicTimeText(contamination.clock, performance.now()),
+    emit: (event) => advance({ type: "social-event", event, now: performance.now() }),
+  });
+
   useEffect(() => {
     if (!import.meta.env.DEV) return;
     window.render_game_to_text = () => {
@@ -448,11 +458,12 @@ function GameRun({ startImmediately, firmware, onFirmware, audioContextRef, enab
         cosmicTime: cosmicTimeText(contamination.clock, performance.now()), temporalMode: contamination.clock.mode, systemPanel: system.panel,
         pursuitService: system.pursuit.stage === null ? "IDLE" : system.pursuit.playing ? "RUNNING" : "SUSPENDED",
         lastSystemEvent: contamination.logs.at(-1)?.kind,
+        social: { posts: Object.keys(social.state.posts).length, pending: social.state.pending.length, unread: social.state.notifications.filter(({ read }) => !read).length },
         presenceDebug: { frame: activePresence?.frame, reason: presence.reason, nextAt: presence.nextAt, explored: presence.explored },
       });
     };
     return () => { delete window.render_game_to_text; };
-  }, [activeHorror, activePresence, audioMode, communicationId, contamination.clock, contamination.logs, music, phase, presence.explored, presence.nextAt, presence.reason, session.story.chapter, showGreeting, system.panel, system.pursuit, zoneStage]);
+  }, [activeHorror, activePresence, audioMode, communicationId, contamination.clock, contamination.logs, music, phase, presence.explored, presence.nextAt, presence.reason, session.story.chapter, showGreeting, social.state, system.panel, system.pursuit, zoneStage]);
 
   const duration = getSceneDuration(run);
   useEffect(() => {
@@ -513,7 +524,7 @@ function GameRun({ startImmediately, firmware, onFirmware, audioContextRef, enab
         <IntelligenceSettings />
         {audioControls}
         <button onClick={() => onSystem("bios")}>Open Cosmic BIOS (F2 / F12)</button>
-        <small>Development Build 0.3.7.2</small>
+        <small>Development Build 0.3.7.3</small>
       </main>
     );
   }
@@ -551,6 +562,8 @@ function GameRun({ startImmediately, firmware, onFirmware, audioContextRef, enab
             horrorSettings.intensity !== "ATMOSPHERIC" ? "horror-distortion" : undefined}>
           <CosmicDesktop
             session={session}
+            socialState={social.state}
+            social={social.social}
             system={system}
             onSystem={onSystem}
             systemView={systemView}

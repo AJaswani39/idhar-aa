@@ -12,14 +12,17 @@ export function validateNPCResponse(raw, request) {
     !result.replies.length || result.replies.length > request.packets.length) throw providerError("invalid");
 
   const speakers = new Set();
-  return result.replies.map((reply) => {
+  return result.replies.map((reply, index) => {
     if (!reply || Object.keys(reply).length !== fields.length || !fields.every((key) => Object.hasOwn(reply, key))) {
       throw providerError("invalid");
     }
     const { characterId, body, replyToId, tone } = reply;
+    const batchIndex = (request.batchIds ?? []).indexOf(replyToId);
+    const batchParent = batchIndex >= 0 && batchIndex < index &&
+      !(request.batchIds ?? []).includes(result.replies[batchIndex]?.replyToId);
     if (!request.packets.some(({ character }) => character.id === characterId) || speakers.has(characterId) ||
       typeof body !== "string" || !body.trim() || body.length > 420 ||
-      (replyToId !== null && !request.parentIds.includes(replyToId)) || !TONES.includes(tone)) {
+      (replyToId !== null && !request.parentIds.includes(replyToId) && !batchParent) || !TONES.includes(tone)) {
       throw providerError("invalid");
     }
     const text = fold(body);

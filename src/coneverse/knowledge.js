@@ -77,7 +77,7 @@ function verifiedFacts(context) {
     .map((id) => record("session", "session-" + id.toLowerCase().replaceAll("_", "-"),
       ...contextEvents[id], [source("session", id)], {
         authority: AUTHORITY.SESSION, tags: ["workstation", "system", ...id.toLowerCase().split("_")],
-        permissions: permissions({ keenchhit: false }),
+        permissions: permissions({ keenchhit: ["TEMPORAL_ANOMALY", "SECURITY_EVENT"].includes(id) }),
       }));
 }
 
