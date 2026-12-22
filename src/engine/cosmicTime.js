@@ -1,3 +1,4 @@
+import { MEMORY_EVENTS } from "./memory/memoryRules.js";
 import { SOCIAL_EVENTS } from "../coneverse/social.js";
 import { appendSystemEvents } from "./systemEventBus.js";
 
@@ -88,6 +89,14 @@ export function reduceContamination(before, next, action) {
     entries.push({ id: social.id, service: "Keenchhit", kind: social.kind, threadId: social.threadId,
       category: "SYSTEM", text: "Keenchhit · " + label + "." });
   }
+  if (!next.snapshot && next.phase === "PLAYING" && !next.system.panel && social &&
+    MEMORY_EVENTS.includes(social.kind) && /^social-\d+$/.test(social.id) && /^[a-z0-9-]{1,40}$/.test(social.threadId)) {
+    const memoryEvents = appendSystemEvents(state.memoryEvents ?? [], [{
+      id: social.id, kind: social.kind, threadId: social.threadId, service: "Memoryfinity",
+      text: "Fictional memory lifecycle event.", category: "SYSTEM",
+    }], cosmicTimeText(state.clock, now));
+    if (memoryEvents !== state.memoryEvents) state = { ...state, memoryEvents };
+  }
   if (before.session.story.chapter !== next.session.story.chapter) {
     entries.push({ id: `chapter-${next.session.story.chapter}`, text: "Workstation permissions reclassified." });
   }
@@ -119,7 +128,7 @@ export function reduceContamination(before, next, action) {
   }
   if (before.system.entry !== next.system.entry && next.system.entry) entries.push(next.system.entry);
   if (before.session.terminal.reconnectDeadline === null && next.session.terminal.reconnectDeadline !== null) {
-    entries.push({ id: `endpoint-${next.session.behavior.disconnectionAttempts}`, category: "NETWORK",
+    entries.push({ id: `endpoint-${next.session.behavior.disconnectionAttempts}`, category: "NETWORK", kind: "OPERATOR_ENDPOINT_RETAINED",
       text: "Workstation endpoint disconnected. Operator endpoint remains connected." });
   }
   if (action.command === "restart" && next.system.entry !== before.system.entry && next.system.restartEcho) {

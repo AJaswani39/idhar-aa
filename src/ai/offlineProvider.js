@@ -31,18 +31,20 @@ export const offlineProvider = {
   connect: async () => {},
   disconnect: async () => {},
   listModels: async () => [],
-  generate({ packets, topic, communityId, batchIds }) {
+  generate({ packets, topic, communityId, batchIds, memoryIds = [] }) {
     let variation = 0;
     for (const character of topic) variation = (variation + character.codePointAt(0)) % 65536;
     return packets.map((packet, index) => {
       const characterId = packet.character.id;
       const lines = variants[characterId] ?? [["neutral", "I can describe what I observed. I would leave the rest open."]];
       const [tone, template] = lines[variation % lines.length];
+      const recalled = packet.recall?.find(({ id }) => memoryIds.includes(id));
       const fact = packet.canon.find(({ kind, summary }) => kind !== "harmonic" && summary.length < 180);
-      const body = characterId === "instance-0" ? template :
+      const body = recalled && characterId !== "instance-0" ? (characterId === "daapu" ?
+        "Keep the two records side by side, re." : "The next observation can help narrow it down.") : characterId === "instance-0" ? template :
         fact ? template + " " + fact.summary :
           communityId === "cosmictime" ? template + " Keep the observed clock reading with your notes." : template;
-      return { characterId, body, replyToId: index === 1 && batchIds?.length && variation % 2 === 0 ? batchIds[0] : null, tone };
+      return { characterId, body, replyToId: index === 1 && batchIds?.length && variation % 2 === 0 ? batchIds[0] : null, tone, ...(recalled ? { memoryId: recalled.id } : {}) };
     });
   },
 };

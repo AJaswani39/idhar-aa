@@ -1,3 +1,4 @@
+import { projectMemorySignals } from "./engine/memory/memoryExtractor";
 import { useSocialSession } from "./components/useSocialSession";
 import { contextFromRun } from "./coneverse/knowledge";
 import IntelligenceSettings from "./components/IntelligenceSettings";
@@ -441,7 +442,7 @@ function GameRun({ startImmediately, firmware, onFirmware, audioContextRef, enab
 
   const social = useSocialSession({
     status: pastDeathGate ? "terminal" : desktopReady && !uiSuspended && !fullHorror && !screensaver && !majorEvent ? "active" : "paused",
-    access: accessFor(session), context: contextFromRun(run), communicationId,
+    access: accessFor(session), context: contextFromRun(run), communicationId, memorySignals: projectMemorySignals(run),
     rootLock: presenceFrame?.intranet === "root",
     timestamp: () => cosmicTimeText(contamination.clock, performance.now()),
     emit: (event) => advance({ type: "social-event", event, now: performance.now() }),
@@ -524,7 +525,7 @@ function GameRun({ startImmediately, firmware, onFirmware, audioContextRef, enab
         <IntelligenceSettings />
         {audioControls}
         <button onClick={() => onSystem("bios")}>Open Cosmic BIOS (F2 / F12)</button>
-        <small>Development Build 0.3.7.3</small>
+        <small>Development Build 0.3.7.4</small>
       </main>
     );
   }

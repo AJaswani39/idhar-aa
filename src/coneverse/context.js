@@ -1,4 +1,5 @@
 import { getCharacterKnowledge, getCharacterProfile, getCommunityContext, getEligibleKnowledge, getRelevantCanon } from "./knowledge.js";
+import { permitsMemory } from "../engine/memory/memoryRules.js";
 import { AUTHORITY, CHANNELS, STATUS } from "./schema.js";
 
 const short = (value, maximum) => typeof value === "string" ? value.trim().slice(0, maximum) : "";
@@ -34,7 +35,7 @@ function relevantMemories(memories, characterId, eligible) {
 }
 
 export function buildNPCContext({
-  characterId, communityId, topic = "", sessionContext = {}, surface = "dialogue", discussion, memories,
+  characterId, communityId, topic = "", sessionContext = {}, surface = "dialogue", discussion, memories, recalled,
 } = {}) {
   if (!CHANNELS.includes(surface)) return null;
   const community = surface === "keenchhit" ? getCommunityContext(communityId) : null;
@@ -53,6 +54,13 @@ export function buildNPCContext({
   const canon = relevant.filter((item) => item.authority <= AUTHORITY.ESTABLISHED && !included.has(item.id)).slice(0, 6);
   const sessionEvents = relevant.filter((item) => item.authority === AUTHORITY.SESSION).slice(0, 3);
   const speculation = relevant.filter((item) => item.authority === AUTHORITY.COMMUNITY).slice(0, 2);
+  const recall = (Array.isArray(recalled) ? recalled : []).filter((entry) => entry && entry.authority === AUTHORITY.MEMORY &&
+    typeof entry.id === "string" && /^memory-\d+$/.test(entry.id) && entry.permissions &&
+    permitsMemory(entry, { ...sessionContext, characterId, surface })).slice(0, 2).map((entry) => ({
+      id: entry.id, authority: AUTHORITY.MEMORY, verification: entry.verification, summary: short(entry.summary, 140),
+      ...(entry.resolvedClaim ? { superseded: true } : {}),
+      ...(entry.crossThread ? { earlierThread: true } : {}),
+    }));
   const memoryEligible = new Set([...core, ...canon, ...sessionEvents].map(({ id }) => id));
   return {
     version: 1,
@@ -67,6 +75,7 @@ export function buildNPCContext({
     community: community && { id: community.id, name: community.name, tone: community.tone, rules: community.rules },
     sessionEvents: sessionEvents.map(summarize),
     memories: relevantMemories(memories, characterId, memoryEligible),
+    ...(recall.length ? { recall } : {}),
     speculation: speculation.map(summarize),
     discussion: quoteDiscussion(discussion),
     response: {

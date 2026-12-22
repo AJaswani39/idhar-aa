@@ -1,3 +1,5 @@
+import { createNPCMemoryEngine } from "./memory/npcMemoryEngine.js";
+import { groundedRecall } from "./memory/memoryDialogue.js";
 import { buildNPCRequest } from "../ai/npcResponseEngine.js";
 import { offlineProvider } from "../ai/offlineProvider.js";
 import { authorLabel, communityAvailable, depthLimit, getThread, OPERATOR, selectParticipants,
@@ -26,8 +28,12 @@ export function createSocialSession({ engine, settings, delays = SOCIAL_DELAYS,
   };
   const enabled = () => !disposed && env.status === "active";
   function event(kind, url) {
-    if (enabled()) env.emit?.({ id: nextId("social"), kind, threadId: url.split("/").at(-1) });
+    if (!enabled()) return null;
+    const id = nextId("social");
+    env.emit?.({ id, kind, threadId: url.split("/").at(-1) });
+    return id;
   }
+  const memory = createNPCMemoryEngine({ emit: (kind, url) => event(kind, url ?? "behavior") });
   function notify(kind, url, label) {
     if (state.notificationEnabled) update({ notifications: [{ id: nextId("notice"), kind, url, label, time: now(), read: false },
       ...state.notifications].slice(0, MESSAGE_LIMIT) });
@@ -37,11 +43,13 @@ export function createSocialSession({ engine, settings, delays = SOCIAL_DELAYS,
     const post = thread(url);
     return enabled() && post && communityAvailable(post.community, env.access.chapter) && !threadLocked(post, env);
   }
-  function cancelThread(url) {
-    const jobs = Object.fromEntries(Object.entries(state.jobs).filter(([, job]) => job.url !== url));
-    if (Object.keys(jobs).length !== Object.keys(state.jobs).length || state.diagnostic?.url === url) engine?.cancel();
-    update({ jobs, pending: state.pending.filter((entry) => entry.url !== url), typing: null,
-      diagnostic: state.diagnostic?.url === url ? null : state.diagnostic });
+  function cancelThread(url, commentId) {
+    const invalidated = memory.invalidate(url, commentId);
+    const affected = (item) => item && (item.url === url || item.memoryIds?.some((id) => invalidated.has(id)));
+    const jobs = Object.fromEntries(Object.entries(state.jobs).filter(([, job]) => !affected(job)));
+    if (Object.keys(jobs).length !== Object.keys(state.jobs).length || affected(state.diagnostic)) engine?.cancel();
+    update({ jobs, pending: state.pending.filter((entry) => !affected(entry)), typing: null,
+      diagnostic: affected(state.diagnostic) ? null : state.diagnostic });
     arm();
   }
 
@@ -70,7 +78,19 @@ export function createSocialSession({ engine, settings, delays = SOCIAL_DELAYS,
         .some(({ id, deleted }) => id === delivery.comment.parentId && !deleted);
       update({ pending: state.pending.slice(1), typing: null });
       if (post && !post.deleted && parentValid && commentCount() < MAX_COMMENTS) {
-        const comments = [...(state.comments[delivery.url] ?? []), { ...delivery.comment, time: now() }];
+        const contribution = delivery.comment.sourceContribution
+          ? (state.comments[delivery.url] ?? []).find(({ id }) => id === delivery.comment.sourceContribution)
+          : post;
+        const recalled = delivery.recalled;
+        const acknowledgment = recalled ? groundedRecall(recalled, delivery.comment.characterId) : "";
+        const body = acknowledgment && memory.recognize(recalled.id, delivery.comment.characterId, delivery.url)
+          ? acknowledgment + " " + delivery.comment.body : delivery.comment.body;
+        const time = now();
+        const comments = [...(state.comments[delivery.url] ?? []), { ...delivery.comment, body, time }];
+        if (contribution && !contribution.deleted) memory.exchange({
+          ...memoryInput(post, contribution, delivery.sourceEventId),
+          time, characterId: delivery.comment.characterId, reply: delivery.comment.body,
+        });
         const posts = { ...state.posts };
         if (posts[delivery.url]?.owner && !delivery.comment.parentId) {
           posts[delivery.url] = { ...posts[delivery.url], score: posts[delivery.url].score + delivery.vote };
@@ -92,7 +112,12 @@ export function createSocialSession({ engine, settings, delays = SOCIAL_DELAYS,
     }, Math.max(1, needsTyping && remaining > delays.typing ? remaining - delays.typing : remaining));
   }
 
-  async function generate(url, contribution, preferOffline) {
+  function memoryInput(post, contribution, sourceEventId) {
+    return { threadId: post.url, commentId: contribution.id ?? null, communityId: post.community,
+      text: post.title + "\n" + contribution.body, sourceEventId, context: env.context, time: now() };
+  }
+
+  async function generate(url, contribution, preferOffline, sourceEventId) {
     const post = thread(url);
     const all = threadComments(state, post);
     const removed = new Set(all.filter(({ deleted }) => deleted).map(({ id }) => id));
@@ -102,13 +127,16 @@ export function createSocialSession({ engine, settings, delays = SOCIAL_DELAYS,
     const parents = [...recent.filter(({ id }) => id !== parent?.id), ...(parent ? [parent] : [])];
     const context = env.context;
     const participants = selectParticipants(post, comments, context, contribution.body);
+    const input = memoryInput(post, contribution, sourceEventId);
+    const memoryByCharacter = Object.fromEntries(participants.map((id) => [id, memory.retrieve(id, input)]));
+    const memoryIds = Object.values(memoryByCharacter).flat().map(({ id }) => id);
     const request = buildNPCRequest({
       characters: participants, communityId: post.community, post: contribution.body,
       original: contribution.id ? post.title + "\n" + post.body : post.title,
-      sessionContext: context, parents: parents.filter(({ depth }) => depth < depthLimit).map(({ id, body }) => ({ id, text: body })),
+      sessionContext: context, memoryByCharacter, parents: parents.filter(({ depth }) => depth < depthLimit).map(({ id, body }) => ({ id, text: body })),
     }, { threaded: (contribution.depth ?? -1) <= depthLimit - 2 });
     const jobId = nextId("job");
-    update({ jobs: { ...state.jobs, [jobId]: { url } }, diagnostic: { url, participants, request } });
+    update({ jobs: { ...state.jobs, [jobId]: { url, memoryIds } }, diagnostic: { url, memoryIds, participants, request } });
 
     const prefs = settings?.getSnapshot() ?? { enabled: false, limit: 5 };
     let result;
@@ -122,7 +150,7 @@ export function createSocialSession({ engine, settings, delays = SOCIAL_DELAYS,
     if (disposed || !state.jobs[jobId] || env.status === "terminal") return;
     const jobs = { ...state.jobs };
     delete jobs[jobId];
-    update({ jobs, diagnostic: { url, participants, request, result } });
+    update({ jobs, diagnostic: { url, memoryIds, participants, request, result } });
     if (result.stale) {
       result = { replies: offlineProvider.generate(request), provider: "offline", fallback: "disabled" };
     }
@@ -147,7 +175,8 @@ export function createSocialSession({ engine, settings, delays = SOCIAL_DELAYS,
         depth: Math.min(depth, depthLimit), sourceContribution: contribution.id ?? null, characterId: reply.characterId, body: reply.body,
         author: authorLabel(reply.characterId, context), kind: result.provider === "puter" ? "ai" : "offline", score: 0,
       };
-      planned.push({ url, comment: generated, due: clock() + delays.first + index * delays.interval,
+      planned.push({ url, comment: generated, memoryIds, sourceEventId,
+        recalled: (memoryByCharacter[reply.characterId] ?? []).find(({ id }) => id === reply.memoryId), due: clock() + delays.first + index * delays.interval,
         mention: /\b(?:u\/)?Operator002\b/i.test(reply.body), vote: sequence % 5 === 0 ? -1 : sequence % 3 === 0 ? 0 : 1,
         last: index === accepted.length - 1, fallback: result.provider === "offline" });
       event("SOCIAL_REPLY_SCHEDULED", url);
@@ -175,8 +204,13 @@ export function createSocialSession({ engine, settings, delays = SOCIAL_DELAYS,
           return { ...entry, due };
         }) });
       }
+      if (enabled()) memory.sync(env.memorySignals, env.context, now());
       if (prior !== env.status) arm();
     },
+    inspectMemory: memory.inspect,
+    getRelevantBehavioralMemories: memory.getRelevantBehavioralMemories,
+    getRecordedCommitments: memory.getRecordedCommitments,
+    getVerifiedFollowThrough: memory.getVerifiedFollowThrough,
     dispose() {
       disposed = true;
       unschedule(timer);
@@ -193,8 +227,9 @@ export function createSocialSession({ engine, settings, delays = SOCIAL_DELAYS,
       void cleared;
       update({ posts: { ...state.posts, [url]: { url, title, body, community, kind: "Discussion",
         owner: true, author: OPERATOR, index: 1000 + sequence, time: now(), score: 0, comments: [] } }, drafts });
-      event("SOCIAL_POST_CREATED", url);
-      void generate(url, { body }, preferOffline);
+      const sourceEventId = event("SOCIAL_POST_CREATED", url);
+      memory.publicContribution(memoryInput(state.posts[url], { body }, sourceEventId));
+      void generate(url, { body }, preferOffline, sourceEventId);
       return url;
     },
     comment(url, body, parentId = null) {
@@ -207,8 +242,9 @@ export function createSocialSession({ engine, settings, delays = SOCIAL_DELAYS,
       const comment = { id: nextId("comment"), parentId, depth: (parent?.depth ?? -1) + 1,
         owner: true, author: OPERATOR, time: now(), body, score: 0 };
       update({ comments: { ...state.comments, [url]: [...(state.comments[url] ?? []), comment] } });
-      event("SOCIAL_COMMENT_CREATED", url);
-      if (comment.depth < depthLimit) void generate(url, comment, false);
+      const sourceEventId = event("SOCIAL_COMMENT_CREATED", url);
+      memory.publicContribution(memoryInput(thread(url), comment, sourceEventId));
+      if (comment.depth < depthLimit) void generate(url, comment, false, sourceEventId);
       return true;
     },
     editPost(url, title, body) {
@@ -225,7 +261,7 @@ export function createSocialSession({ engine, settings, delays = SOCIAL_DELAYS,
       const item = comments.find((comment) => comment.id === id && comment.owner && !comment.deleted);
       body = body.trim();
       if (!item || !writable(url) || !body || body.length > 800) return false;
-      cancelThread(url);
+      cancelThread(url, id);
       update({ comments: { ...state.comments, [url]: comments.map((comment) => comment === item ? { ...comment, body, edited: now() } : comment) } });
       event("SOCIAL_COMMENT_EDITED", url);
       return true;
@@ -236,7 +272,7 @@ export function createSocialSession({ engine, settings, delays = SOCIAL_DELAYS,
       const comments = state.comments[url] ?? [];
       const item = id ? comments.find((comment) => comment.id === id && comment.owner && !comment.deleted) : post;
       if (!item?.owner || item.deleted) return;
-      cancelThread(url);
+      cancelThread(url, id);
       if (id) update({ comments: { ...state.comments, [url]: comments.map((comment) => comment === item
         ? { ...comment, body: "", deleted: true } : comment) } });
       else update({ posts: { ...state.posts, [url]: { ...post, title: "[Deleted post]", body: "", deleted: true } } });
