@@ -14,6 +14,8 @@ export const DEATH_GATE_TRIGGERS = {
 };
 
 export const VENGEANCE_CALL = createCommunication("cosmic-vengeance", "idhar aa.", "vengeance", "vengeance");
+export const CONSEQUENCE_IDS = Object.freeze({ COSMIC_KAAN_KEENCHH: "cosmic-kaan-keenchh", COSMIC_THAPPAD: "cosmic-thappad" });
+
 export const DEEP_BLACK_CALL = createCommunication("deep-black", "IDHAR AA.", "vengeance", "deep-black");
 
 const dialogue = (id, text, register, duration) => ({
@@ -51,6 +53,7 @@ export const ENDINGS = {
   },
   E04: {
     title: "Cosmic Kaan Keenchh",
+    consequenceId: CONSEQUENCE_IDS.COSMIC_KAAN_KEENCHH,
     description: "ConeOS could not reconcile the operator’s behavior. Mummy Jaan corrected it.",
     status: "Recovered",
     steps: [
@@ -66,6 +69,7 @@ export const ENDINGS = {
   },
   E05: {
     title: "Deep Black",
+    consequenceId: CONSEQUENCE_IDS.COSMIC_THAPPAD,
     description: "The operator remained seated. The workstation retained no further response.",
     status: "Unresponsive",
     steps: [

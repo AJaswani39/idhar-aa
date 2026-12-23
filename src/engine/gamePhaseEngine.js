@@ -45,6 +45,7 @@ export function createRunState(startImmediately = false) {
     system: createSystemServices(),
     snapshot: null,
     endingId: null,
+    consequenceId: null,
     scene: 0,
     dreadScene: null,
     failsafeScene: null,
@@ -349,7 +350,7 @@ function advanceScene(run) {
     case PHASE.DEEP_BLACK_SILENCE:
       return run.scene === -1
         ? { ...run, scene: 0 }
-        : { ...run, phase: PHASE.CONSEQUENCE, scene: 0 };
+        : { ...run, phase: PHASE.CONSEQUENCE, scene: 0, consequenceId: ENDINGS.E05.consequenceId };
     case PHASE.CONSEQUENCE:
       return run.scene + 1 < ENDINGS[run.endingId].steps.length
         ? { ...run, scene: run.scene + 1 }

@@ -58,13 +58,13 @@ const fontRows = [
   ["betu-caps", "Betu Caps Lock", "Bold purple uppercase defined by the renderer.", 3],
   ["cosmic-caps", "COSMIC CAPS LOCK", "Enormous, authoritative red uppercase.", 3],
   ["vengeance", "Tiny Vengeance", "Extremely small dark-red lowercase. A renderer failure can produce this appearance for affectionate intent.", 3, "renderer-incident-read"],
-  ["deep-black", "Deep Black Cosmic Silence", "Black-on-black uppercase with the established subtle dark halo.", 5, "deep-black-witnessed"],
+  ["deep-black", "Deep Black Cosmic Silence", "Absolute black proportional extrusion on neutral contrast, preserving supplied case and weight. Reserved for Absolute Vengeance and cosmic thappad.", 5, "deep-black-witnessed"],
   ["silver-caps", "Silver Caps Lock", "Bold silver uppercase defined by the renderer. Any additional canonical semantics remain unspecified.", 3],
   ["sadness", "Cosmic Sadness", "Small muted-blue lowercase defined by the renderer.", 3],
 ];
 
 const fonts = fontRows.map(([register, title, summary, minChapter, milestone]) => record("font", "font-" + register, title, summary,
-  [source("fonts", register === "deep-black" ? "RESERVED_DEEP_BLACK" : "COSMIC_REGISTERS." + register), source("communications", "describeRegister")], {
+  [source("fonts", "COSMIC_REGISTERS." + register), source("communications", "describeRegister")], {
     tags: ["typography", "register", register],
     permissions: milestone ? restricted(minChapter, [milestone], investigators) : p({ minChapter }),
     reference: { register, runtimeLabel: describeRegister(register) },

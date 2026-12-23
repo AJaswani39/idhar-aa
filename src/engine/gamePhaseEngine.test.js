@@ -41,7 +41,7 @@ function finishEnding(gate, id, choice = SUMMONING_CHOICES.COME_HERE) {
   assert.equal(reduceGamePhase(run, response), run);
   if (choice === SUMMONING_CHOICES.STAY_SEATED) {
     assert.equal(run.phase, GAME_PHASES.DEEP_BLACK_PRELUDE);
-    assert.equal(getSceneDuration(run), 4500);
+    assert.equal(getSceneDuration(run), 3300);
     run = complete(run);
     assert.equal(run.phase, GAME_PHASES.DEEP_BLACK_SILENCE);
     assert.equal(getSceneDuration(run), 5000);
@@ -49,6 +49,11 @@ function finishEnding(gate, id, choice = SUMMONING_CHOICES.COME_HERE) {
     assert.equal(run.phase, GAME_PHASES.DEEP_BLACK_SILENCE);
     assert.equal(run.scene, 0);
     assert.equal(getSceneDuration(run), 6000);
+    assert.equal(run.consequenceId, null);
+    const manifested = run;
+    run = complete(run);
+    assert.equal(run.consequenceId, "cosmic-thappad");
+    assert.equal(reduceGamePhase(run, { type: "scene-complete", phase: manifested.phase, scene: manifested.scene }), run);
   }
   for (let index = 0; run.phase !== GAME_PHASES.ENDING && index < 20; index += 1) {
     assert.ok(getSceneDuration(run) > 0);

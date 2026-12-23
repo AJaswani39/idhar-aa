@@ -49,7 +49,7 @@ const terms = [
   ["death-gate", "Death Gate", "A deterministic narrative threshold that authorizes the canonical consequence sequence.", "audio", "reduceGamePhase and COSMIC_SILENCE", 5, "deep-black-witnessed"],
   ["cosmic-vengeance", "Cosmic Vengeance", "A consequence phase distinct from the rendered Tiny Vengeance style, which can appear through a rendering failure.", "consequences", "VENGEANCE_CALL", 5, "deep-black-witnessed"],
   ["cosmic-silence", "Cosmic Silence", "An actual narrative consequence state with priority over ordinary music, atmospheric audio and applications.", "audio", "getRunAudioContext", 5, "deep-black-witnessed"],
-  ["deep-black", "Deep Black", "A distinct consequence presentation with its established prelude, silence and black-on-black summons.", "consequences", "DEEP_BLACK_CALL", 5, "deep-black-witnessed"],
+  ["deep-black", "Deep Black", "A distinct consequence presentation with its established prelude, silence and absolute black summons and automatic cosmic thappad.", "consequences", "DEEP_BLACK_CALL", 5, "deep-black-witnessed"],
   ["athz", "ATHZ", "Expansion and exact definition unspecified. Its mathematical or practical scope requires creator confirmation.", "brief", "Keenchh taxonomy", 1, null, STATUS.UNKNOWN],
   ["ahz", "AHZ", "Expansion and exact definition unspecified. Its mathematical or practical scope requires creator confirmation.", "brief", "Keenchh taxonomy", 1, null, STATUS.UNKNOWN],
   ["phz", "PHZ", "Expansion and exact definition unspecified. Its behavioral scope requires creator confirmation.", "brief", "Keenchh taxonomy", 1, null, STATUS.UNKNOWN],

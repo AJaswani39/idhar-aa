@@ -1,3 +1,4 @@
+import CosmicTypography from "./CosmicTypography";
 import CosmicMessage from "./CosmicMessage";
 import { GAME_PHASES } from "../engine/gamePhaseEngine";
 import { DEEP_BLACK_CALL, ENDINGS, SUMMONING_CHOICES, VENGEANCE_CALL } from "../engine/consequenceEngine";
@@ -12,7 +13,7 @@ export default function CosmicConsequence({ run, onChoose }) {
   const step = phase === GAME_PHASES.CONSEQUENCE && scene >= 0 ? ENDINGS[endingId].steps[scene] : null;
 
   return (
-    <main data-phase={phase} data-scene={scene} className={`cosmic-void consequence-screen${summoning ? " consequence-awaiting-choice" : ""}`}>
+    <main data-phase={phase} data-scene={scene} className={`cosmic-void consequence-screen${deepBlack ? " deep-black-manifestation" : ""}${summoning ? " consequence-awaiting-choice" : ""}`}>
       {visibleVengeance && (
         <div className="summoning-centered">
           <CosmicMessage communication={VENGEANCE_CALL} />
@@ -24,7 +25,7 @@ export default function CosmicConsequence({ run, onChoose }) {
           )}
         </div>
       )}
-      {deepBlack && <CosmicMessage communication={DEEP_BLACK_CALL}>IDHAR<br />AA.</CosmicMessage>}
+      {deepBlack && <CosmicTypography register={DEEP_BLACK_CALL.renderedRegister} typography={{ fontSize: "min(20vw, 35dvh)", fontWeight: 900, lineHeight: 0.95 }} text={DEEP_BLACK_CALL.content.replace(" ", "\n")} />}
       {step?.communication && (
         step.scale !== undefined ? (
           <div className="keenchh-step" style={{ "--keenchh-scale": step.scale }}>

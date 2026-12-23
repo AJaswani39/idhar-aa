@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { COSMIC_REGISTERS, RESERVED_DEEP_BLACK, typographyStyle } from "./cosmicTypography.js";
+import { COSMIC_REGISTERS, DEEP_BLACK, typographyStyle } from "./cosmicTypography.js";
 
 test("extrusion scales in em across tiny and enormous text", () => {
   const small = typographyStyle("betu", { fontSize: "10px" });
@@ -20,6 +20,10 @@ test("register defaults remain immutable and overrides preserve direction and we
   assert.equal(style["--cosmic-face"], "#ff0000");
   assert.equal(COSMIC_REGISTERS["cosmic-caps"].fontWeight, 900);
   assert.equal(typographyStyle("betu", { extrusionDepth: 0 })["--cosmic-extrusion"], "none");
-  assert.equal(RESERVED_DEEP_BLACK.reserved, true);
-  assert.equal(Object.hasOwn(COSMIC_REGISTERS, "deep-black"), false);
+  assert.equal(COSMIC_REGISTERS["deep-black"], DEEP_BLACK);
+  const black = typographyStyle("deep-black", { fontSize: 10, fontWeight: 100, capitalization: "uppercase", faceColor: "red" });
+  assert.equal(black["--cosmic-face"], "#000000");
+  assert.equal(black["--cosmic-weight"], 100);
+  assert.equal(black["--cosmic-case"], "none");
+  assert.match(black["--cosmic-extrusion"], /0\.1040em 0\.1600em 0 #000000$/);
 });

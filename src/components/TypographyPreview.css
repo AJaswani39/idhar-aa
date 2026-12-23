@@ -8,3 +8,9 @@
 .typography-stage { display: grid; align-content: safe center; align-items: start; justify-items: stretch; grid-template-columns: minmax(0, 1fr); height: clamp(26rem, 90vh, 48rem); overflow: auto; margin-top: 1rem; padding: 1rem; border: 1px solid #526267; background: #000; }
 
 @media (max-width: 600px) { .typography-stage { height: 26rem; } }
+
+.typography-stage-black { background: #bdbdbd; }
+.typography-stage.deep-black-manifestation { animation: deep-black-arrival 900ms ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .typography-stage.deep-black-manifestation { animation: none; }
+}

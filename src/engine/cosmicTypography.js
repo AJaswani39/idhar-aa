@@ -14,7 +14,10 @@ const defaults = {
 
 const register = (label, settings) => Object.freeze({ ...defaults, label, ...settings });
 
+export const DEEP_BLACK = register("Deep Black", { family: "Absolute Vengeance", faceColor: "#000000", extrusionColor: "#000000", capitalization: "none", animation: "none", extrusionDepth: 0.16 });
+
 export const COSMIC_REGISTERS = Object.freeze({
+  "deep-black": DEEP_BLACK,
   betu: register("Betu lowercase", { family: "Cosmic Affection" }),
   cosmic: register("Cosmic", { family: "Cosmic Authority", faceColor: "#ffdd00", extrusionColor: "#806600", fontSize: "14px" }),
   exasperation: register("Exasperation", { family: "Cosmic Decree", faceColor: "#ff8800", extrusionColor: "#803800", fontSize: "22px" }),
@@ -38,17 +41,10 @@ export function resolveCosmicRegister(registerId) {
   return Object.hasOwn(REGISTER_ALIASES, registerId) ? REGISTER_ALIASES[registerId] : registerId;
 }
 
-// Keep the existing E05 presentation until the dedicated v3.8 upgrade.
-export const RESERVED_DEEP_BLACK = Object.freeze({
-  ...defaults, fontFamily: 'Georgia, "Times New Roman", serif', label: "Deep Black", reserved: true, faceColor: "#000000",
-  extrusionColor: "#1c1c1c", fontWeight: 900, capitalization: "uppercase",
-  fontSize: "min(20vw, 35dvh)", lineHeight: 0.95,
-  animation: "cosmic-appear 3s ease-in both",
-});
-
 export function typographyStyle(registerId, overrides = {}) {
   const id = resolveCosmicRegister(registerId);
   const config = { ...(Object.hasOwn(COSMIC_REGISTERS, id) ? COSMIC_REGISTERS[id] : defaults), ...overrides };
+  if (id === "deep-black") Object.assign(config, { faceColor: "#000000", extrusionColor: "#000000", capitalization: "none", animation: "none" });
   const depth = Math.max(0, Math.min(0.35, config.extrusionDepth));
   const [x, y] = config.extrusionDirection;
   // A fixed number of zero-blur whole-text layers forms the extrusion.

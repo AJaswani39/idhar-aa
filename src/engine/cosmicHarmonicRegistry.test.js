@@ -82,11 +82,10 @@ test("pitch conversion, transposition, closed position and interval scheduling p
   assert.deepEqual(getHarmonicPlan(NORMAL_CONNECTION).map(({ frequencies }) => frequencies[0]), [523.25, 659.25, 783.99]);
 
   const prelude = getHarmonicPlan(VOID_PRELUDE);
-  assert.equal(prelude.length, 2);
-  assert.equal(prelude[0].frequencies.length, 4);
-  assert.equal(prelude[1].offset, prelude[0].duration);
-  assert.deepEqual(prelude[1].midi, [24]);
-  assert.equal(prelude[1].offset + prelude[1].duration, VOID_PRELUDE.duration);
+  assert.equal(prelude.length, 1);
+  assert.deepEqual(prelude[0].midi, [24]);
+  assert.ok(prelude[0].partials.some(([multiple]) => multiple >= 8));
+  assert.equal(prelude[0].duration, VOID_PRELUDE.duration);
 });
 
 test("playback validates source, normalizes chords, and deduplicates each narrative occurrence", () => {
@@ -133,7 +132,7 @@ test("major cues stop lower-priority scheduled sounds and silent modes reject ga
   assert.equal(playCosmicCue(player, context, "VOID_PRELUDE"), true);
   assert.equal(playCosmicCue(player, context, "VOID_PRELUDE"), false);
   assert.equal(playCosmicCue(player, context, "NORMAL_CONNECTION"), false);
-  assert.deepEqual(voices.slice(-4).map((voice) => voice.startTime), Array(4).fill(11.2));
+  assert.deepEqual(voices.slice(-6).map((voice) => voice.startTime), Array(6).fill(10));
   player.setMode(AUDIO_CONTEXT.SILENT);
   assert.ok(voices.every((voice) => voice.disconnected));
 });

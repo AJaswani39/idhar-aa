@@ -91,3 +91,15 @@
     display: inline;
   }
 }
+
+.consequence-screen.deep-black-manifestation {
+  background: #bdbdbd;
+  animation: deep-black-arrival 900ms ease-out both;
+}
+@keyframes deep-black-arrival {
+  from { background-color: #777; }
+  to { background-color: #bdbdbd; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .consequence-screen.deep-black-manifestation { animation: none; }
+}

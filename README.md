@@ -32,16 +32,19 @@ The first matching rule wins.
 
 Choose Come here for E01–E04 and E06. The final action and the behavior counters include the action that crossed the Death Gate. Ending completion leaves story objectives as captured. Local storage retains only discovered ending IDs.
 
-## v3.7 Cosmic Typography Engine 2.0
+## v3.8 Deep Black Engine
 
 Open `/typography-preview` while running the Vite development server to inspect
-all eight active registers, font sizes, weights, capitalization, multiline text
+all nine active registers, font sizes, weights, capitalization, multiline text
 and extrusion depth. The preview route is development-only.
 
 The renderer uses proportional whole-text extrusion and a self-hosted variable
 serif. Existing communication IDs, semantic intent, harmonics, consequence
-rules and ending collection remain compatible. The existing E05 presentation
-is preserved pending the dedicated v3.8 Deep Black upgrade.
+rules and ending collection remain compatible. E05 uses Absolute Vengeance after
+the existing Death Gate and Stay seated choice. A single C1 Void Bell precedes
+the neutral-background black extrusion and automatic cosmic thappad. The preview
+includes four presets, optional audio and reset. Physical letter collisions are
+reserved for v3.9.
 
 Run `npm run lint`, `npm run build` and
 `node --test` with the test files found under `src` to validate the release.

@@ -28,7 +28,8 @@
 }
 
 .cosmic-font--deep-black {
-  text-shadow: 0 0 0.045em #1c1c1c, 0 0 0.08em #1c1c1c;
+  color: #000;
+  opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {
