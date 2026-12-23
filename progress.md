@@ -151,3 +151,33 @@ against an isolated run.
 - Canon-based selection creates at most one inference request per contribution.
   Validated replies arrive through local timers. Simulated power transitions pause
   delivery and terminal consequence phases cancel pending presentation.
+
+## v3.7 — Cosmic Typography Engine 2.0
+
+- Centralized eight existing appearance registers and their labels. The shared
+  renderer uses proportional, directional, zero-blur em-based extrusion, with
+  a locally bundled variable serif font supporting weights 100 through 900.
+- Migrated communication, clock utterances, root social dialogue, search
+  intrusions and KEENCHH presentations. The existing E05 Deep Black scene
+  retains its legacy appearance. The next-generation register is reserved.
+- Development preview: /typography-preview. Includes size, weight, case,
+  depth, register and editable multiline samples.
+- Added two focused tests for scaling, overrides, registry immutability and
+  the reserved Deep Black register. All 96 Node tests passed.
+
+- Chromium checked all 32 register/size combinations at 390px and 1280px
+  widths, including multiline wrapping, all five weights, reduced motion,
+  and zero child elements for each rendered utterance.
+- Mobile gameplay reached Chapter I, rendered the green warning, crossed
+  the Death Gate, rendered Tiny Vengeance and reached E01 after four
+  termination attempts and Come here. The development preview was absent
+  from the production bundle. Real-device and audio listening remain manual.
+- Offline NPC Laboratory generated a Jaan reply and an Inspector Daapu reply together.
+  Only the Jaan reply used the extrusion renderer. A synthetic 60-frame
+  enormous-text update loop averaged 16.67ms per frame with and without
+  extrusion in headless Chromium, with no frames over 33.5ms in either run.
+- Final lint, production build and all 96 tests passed. No type-check script
+  is configured. The build retains the existing large-chunk and Puter warnings.
+- The mobile warning slot retained a 160px height through four actual
+  disconnection escalations (green, yellow, orange, red uppercase), with
+  no horizontal or vertical overflow in the utterance area.

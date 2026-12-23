@@ -16,6 +16,9 @@ if (import.meta.env.DEV && window.location.pathname === '/harmonic-soundboard') 
 } else if (import.meta.env.DEV && window.location.pathname === '/horror-soundboard') {
   const { default: HorrorSoundboard } = await import('./components/HorrorSoundboard.jsx')
   root.render(<StrictMode><HorrorSoundboard /></StrictMode>)
+} else if (import.meta.env.DEV && window.location.pathname === '/typography-preview') {
+  const { default: TypographyPreview } = await import('./components/TypographyPreview.jsx')
+  root.render(<StrictMode><TypographyPreview /></StrictMode>)
 } else {
   root.render(<StrictMode><App /></StrictMode>)
 }

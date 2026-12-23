@@ -64,7 +64,7 @@ const fontRows = [
 ];
 
 const fonts = fontRows.map(([register, title, summary, minChapter, milestone]) => record("font", "font-" + register, title, summary,
-  [source("fonts", ".cosmic-font--" + register), source("communications", "describeRegister")], {
+  [source("fonts", register === "deep-black" ? "RESERVED_DEEP_BLACK" : "COSMIC_REGISTERS." + register), source("communications", "describeRegister")], {
     tags: ["typography", "register", register],
     permissions: milestone ? restricted(minChapter, [milestone], investigators) : p({ minChapter }),
     reference: { register, runtimeLabel: describeRegister(register) },
@@ -94,7 +94,7 @@ const harmonics = Object.values(COSMIC_HARMONICS).map((entry) => {
 export const PROTOCOL = [
   ...fonts,
   record("font", "betu-bas", "BETU BAS", "The existing BETU. BAS. warning uses the COSMIC CAPS LOCK register.",
-    [source("warnings", "COSMIC_WARNINGS.COSMIC_CAPS_LOCK"), source("fonts", ".cosmic-font--cosmic-caps")], {
+    [source("warnings", "COSMIC_WARNINGS.COSMIC_CAPS_LOCK"), source("fonts", "COSMIC_REGISTERS.cosmic-caps")], {
       tags: ["typography", "warnings"], permissions: p({ minChapter: 3 }),
       reference: { register: COSMIC_WARNINGS.COSMIC_CAPS_LOCK.renderedRegister },
     }),

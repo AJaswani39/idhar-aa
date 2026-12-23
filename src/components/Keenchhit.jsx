@@ -166,7 +166,7 @@ function ThreadView({ post, access, state, social, browser, send, open, anomaly,
     {(post.notice || genuineLock || anomaly === "root") && <p className="intranet-advisory" role="status">
       {genuineLock || anomaly === "root" ? "THREAD TEMPORARILY LOCKED BY ROOT AUTHORITY" : post.notice}</p>}
     {intervention && <CosmicMessage communication={intervention} />}
-    {!post.deleted && <p className="intranet-article">{post.body}</p>}
+    {!post.deleted && (post.author === "Instance_0" ? <CosmicMessage communication={{ content: post.body, renderedRegister: "betu" }} /> : <p className="intranet-article">{post.body}</p>)}
     {!post.deleted && <PostControls post={post} browser={browser} send={send} state={state} social={social} />}
     {post.owner && !post.deleted && social && <div className="keenchhit-actions">
       {!locked && <button type="button" onClick={() => setEdit(!edit)}>Edit post</button>}

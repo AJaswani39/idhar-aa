@@ -47,3 +47,9 @@
 .dread-screen[aria-label="Live harmonic warning"] {
   padding: 1.25rem;
 }
+
+.diagnostics-samples > .cosmic-font {
+  display: grid;
+  align-content: center;
+  min-height: 2.5rem;
+}

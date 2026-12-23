@@ -525,7 +525,7 @@ function GameRun({ startImmediately, firmware, onFirmware, audioContextRef, enab
         <IntelligenceSettings />
         {audioControls}
         <button onClick={() => onSystem("bios")}>Open Cosmic BIOS (F2 / F12)</button>
-        <small>Development Build 0.3.7.4</small>
+        <small>Development Build 3.7</small>
       </main>
     );
   }

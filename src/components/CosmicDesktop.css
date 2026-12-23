@@ -369,3 +369,12 @@ button.file-item:hover {
 @media (prefers-reduced-motion: reduce) {
   .cosmic-desktop .desktop-workspace, .cosmic-desktop .desktop-window { transition: none; }
 }
+
+/* Keep the workstation and taskbar anchored as an active warning escalates. */
+.cosmic-desktop > .cosmic-communication:not(.is-unsolicited) > [aria-live] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: safe center;
+  block-size: clamp(10rem, 22vw, 16rem);
+  overflow: auto;
+}

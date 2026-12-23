@@ -7,6 +7,7 @@ import { COMMUNITY_RECORDS } from "../coneverse/world";
 import { CHARACTERS } from "../coneverse/characters";
 import { MILESTONES } from "../coneverse/schema";
 import SocialLab from "./SocialLab";
+import CosmicTypography from "./CosmicTypography";
 import IntelligenceSettings from "./IntelligenceSettings";
 import "./CanonInspector.css";
 
@@ -21,7 +22,7 @@ const scenarios = [
 function ReplyList({ replies }) {
   return <ul>{replies.map(({ characterId, body, tone, replyToId }) => <li key={characterId}>
     <strong>{CHARACTERS.find(({ id }) => id === characterId)?.title} · {tone}</strong>
-    <p>{body}</p>{replyToId && <small>Reply to {replyToId}</small>}
+    {characterId === "instance-0" ? <CosmicTypography text={body} /> : <p>{body}</p>}{replyToId && <small>Reply to {replyToId}</small>}
   </li>)}</ul>;
 }
 

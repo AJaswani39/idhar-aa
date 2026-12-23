@@ -25,3 +25,10 @@
 }
 
 .orientation-title-options { display: grid; gap: 0.5rem; justify-items: center; }
+
+.orientation-message .cosmic-communication > [aria-live] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: safe center;
+  min-height: 6rem;
+}

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { HORROR_EVENTS, HORROR_SETTINGS, proximityText, windowMessage } from "../engine/horrorDirector";
 import CosmicMessage from "./CosmicMessage";
+import CosmicTypography from "./CosmicTypography";
 import "./HorrorIntrusion.css";
 
 export function HorrorSettings({ settings, onChange }) {
@@ -50,7 +51,7 @@ export function HorrorPresentation({ active, settings, chapter = 1, inline = fal
           <>
             <span className="horror-sr">KEENCHH. Workstation geometry compromised. Operator cooperation required.</span>
             <div className="horror-letters" aria-hidden="true">
-              {LETTERS.map((letter, index) => <span key={letter} style={{ "--letter-index": index }}>{letter}</span>)}
+              {LETTERS.map((letter, index) => <span key={letter} style={{ "--letter-index": index }}><CosmicTypography as="span" register="silver-caps" text={letter} typography={{ faceColor: "#ed8b72", extrusionColor: "#763f35", fontSize: "clamp(2.3rem, 10vw, 8rem)", animation: "none" }} /></span>)}
             </div>
           </>}
       </div>
@@ -64,7 +65,7 @@ export function HorrorNotice({ kind, onDismiss, onDisregard, canDisregard }) {
     <aside className="horror-notice" aria-label="Instance 0 intervention">
       {kind === "correction" ? <CosmicMessage communication={{ content: "samajh aaya, betu?", renderedRegister: "betu" }} /> :
         <p>Instance 0 has asked you to stop. You can acknowledge the warning and cooperate.</p>}
-      {kind === "final-warning" && <p>MUMMY IS NOT ASKING AGAIN.</p>}
+      {kind === "final-warning" && <CosmicTypography text="MUMMY IS NOT ASKING AGAIN." register="cosmic-caps" typography={{ fontSize: "clamp(18px, 4vw, 32px)" }} />}
       <button className="desktop-button" onClick={onDismiss}>Acknowledge intervention</button>
       {kind !== "correction" && canDisregard && <button className="desktop-button" onClick={onDisregard}>Disregard intervention</button>}
     </aside>

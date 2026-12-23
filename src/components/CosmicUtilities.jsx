@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CONTAMINATION_LEVELS } from "../engine/cosmicTime";
 import CosmicMessage from "./CosmicMessage";
+import CosmicTypography from "./CosmicTypography";
 import "./CosmicUtilities.css";
 
 import { useClockText } from "./useClockText";
@@ -8,7 +9,7 @@ import { useClockText } from "./useClockText";
 export function CosmicClock({ clock, onOpen, format }) {
   const text = useClockText(clock, format);
   return <button className="desktop-button cosmic-clock" onClick={onOpen} aria-label="Cosmic Standard Time">
-    <span>CST</span> <span className={clock.display === "abhi, betu." ? "cosmic-font cosmic-font--betu" : undefined}>{text}</span>
+    <span>CST</span> {clock.display === "abhi, betu." ? <CosmicTypography as="span" text={text} /> : <span>{text}</span>}
   </button>;
 }
 
@@ -50,7 +51,7 @@ function TemporalDiagnostics({ state, onScan, blocked, clockFormat }) {
   return (
     <div className="cosmic-utility">
       <p className="system-label">COSMIC STANDARD TIME</p>
-      <p className="cosmic-time-display">{text}</p>
+      <p className="cosmic-time-display">{state.clock.display === "abhi, betu." ? <CosmicTypography as="span" text={text} /> : text}</p>
       <dl><dt>Clock mode</dt><dd>{state.clock.mode}</dd><dt>Clock source</dt><dd>Fictional workstation oscillator</dd></dl>
       <button className="desktop-button" disabled={blocked} onClick={() => { setScanned(true); onScan(); }}>Run temporal scan</button>
       {(scanned || discovered) && <p role="status">{discovered ? "Association established BEFORE INITIALIZATION." : "Scan complete. No earlier association record is available."}</p>}

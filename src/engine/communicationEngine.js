@@ -1,3 +1,5 @@
+import { COSMIC_REGISTERS, resolveCosmicRegister } from "./cosmicTypography.js";
+
 export const RENDERER_INTEGRITY = Object.freeze({
   OPERATIONAL: "OPERATIONAL",
   DEGRADED: "DEGRADED",
@@ -46,14 +48,7 @@ export function verifyCommunication(communication) {
   };
 }
 
-const REGISTER_LABELS = {
-  betu: "Betu lowercase",
-  cosmic: "Cosmic",
-  exasperation: "Exasperation",
-  "cosmic-caps": "Cosmic Caps Lock",
-  vengeance: "Cosmic Vengeance",
-};
-
 export function describeRegister(register) {
-  return REGISTER_LABELS[register] ?? register;
+  const id = resolveCosmicRegister(register);
+  return Object.hasOwn(COSMIC_REGISTERS, id) ? COSMIC_REGISTERS[id].label : register;
 }

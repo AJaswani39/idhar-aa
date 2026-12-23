@@ -8,6 +8,7 @@ import { presenceCommunication } from "../engine/presenceEngine";
 import Keenchhit from "./Keenchhit";
 import { NEW_POST, OPERATOR_PAGE, ROOT_PAGE } from "../engine/keenchhit";
 import CosmicMessage from "./CosmicMessage";
+import CosmicTypography from "./CosmicTypography";
 import "./ConeBrowser.css";
 
 function Link({ to, open, children }) {
@@ -57,7 +58,7 @@ function SearchPage({ access, query, open, search, anomaly }) {
     <p className="intranet-kicker">CONEOS INTRANET</p>
     <h2>ConeSearch</h2>
     <SearchForm label="Search ConeSearch" query={query} onSearch={search} />
-    {anomaly === "suggestion" && <p className="intranet-suggestion" role="status">Suggested result · betu, phir se?</p>}
+    {anomaly === "suggestion" && <p className="intranet-suggestion" role="status">Suggested result · <CosmicTypography as="span" text="betu, phir se?" /></p>}
     {query ? <>
       <h3>Results for “{query}”</h3>
       {results.length ? <EntryList entries={results} open={open} /> : <p>No available results.</p>}

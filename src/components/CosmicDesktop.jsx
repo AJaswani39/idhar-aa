@@ -585,7 +585,7 @@ function closeArchive() {
                     (app) => app.id === activeApp
                   )?.name ?? utility?.[1]
                 }
-                {contaminated && <small className="cosmic-font cosmic-font--betu"> · synchronized</small>}
+                {contaminated && <small style={{ color: "#66cc88", fontFamily: "Georgia, serif", fontSize: "12px" }}> · synchronized</small>}
               </div>
 
               <button

@@ -1,0 +1,10 @@
+.typography-preview { max-width: 70rem; margin: auto; padding: 1rem; color: #b2c4bc; }
+.typography-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; }
+.typography-controls label { display: grid; gap: .35rem; min-width: 0; }
+.typography-controls select, .typography-controls textarea, .typography-controls button {
+  background: #121b1d; color: inherit; border: 1px solid #526267; font: inherit; padding: .45rem; min-width: 0;
+}
+.typography-samples { display: flex; flex-wrap: wrap; gap: .4rem; }
+.typography-stage { display: grid; align-content: safe center; align-items: start; justify-items: stretch; grid-template-columns: minmax(0, 1fr); height: clamp(26rem, 90vh, 48rem); overflow: auto; margin-top: 1rem; padding: 1rem; border: 1px solid #526267; background: #000; }
+
+@media (max-width: 600px) { .typography-stage { height: 26rem; } }

@@ -31,7 +31,7 @@ export const SOURCES = {
   recovery: { type: "repository", label: "Recovery classification and final report", path: "src/engine/dreadEngine.js" },
   renderer: { type: "repository", label: "Incident 069 and Harmonic Failsafe", path: "src/engine/rendererEngine.js" },
   communications: { type: "repository", label: "Communication and intent mapping", path: "src/engine/communicationEngine.js" },
-  fonts: { type: "repository", label: "Cosmic Message typography", path: "src/components/CosmicMessage.css" },
+  fonts: { type: "repository", label: "Cosmic Message typography", path: "src/engine/cosmicTypography.js" },
   harmonics: { type: "repository", label: "Cosmic Harmonic Protocol", path: "src/engine/cosmicHarmonicRegistry.js" },
   warnings: { type: "repository", label: "Canonical warnings and Cosmic Silence", path: "src/engine/cosmicEngine.js" },
   consequences: { type: "repository", label: "Consequence phases and authentic summons", path: "src/engine/consequenceEngine.js" },

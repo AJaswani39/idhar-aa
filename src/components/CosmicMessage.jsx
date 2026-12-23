@@ -1,11 +1,7 @@
-import "./CosmicMessage.css";
+import CosmicTypography from "./CosmicTypography";
 
 function CosmicMessage({ communication, children }) {
-  return (
-    <div className={`cosmic-font cosmic-font--${communication.renderedRegister}`}>
-      {children ?? communication.content}
-    </div>
-  );
+  return <CosmicTypography register={communication.renderedRegister} text={communication.content}>{children}</CosmicTypography>;
 }
 
 export default CosmicMessage;
